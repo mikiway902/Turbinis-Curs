@@ -40,13 +40,13 @@
 - **Потери решёток:** профильные и концевые потери, сопоставление с принятыми коэффициентами скорости.
 - **Прочность РК1 и РК2:** площади и моменты инерции сечений, центробежные и газовые нагрузки, изгибные напряжения.
 - **Длительная прочность:** оценка по Ларсону — Миллеру для ЖС6У, сравнение с ЖС6К для РК2 и отдельные архивные результаты.
-- **Экспорт:** чертёж второй ступени на листе А1, DXF-профили, координаты для сплайнов и подробные CSV-ведомости.
+- **Экспорт:** чертёж второй ступени на листе А0, DXF-профили, координаты для сплайнов и подробные CSV-ведомости.
 
 ## Чертёж второй ступени
 
-[![Чертёж второй ступени: профили, каналы и треугольники скоростей](General%20Calc/export/fixed/stage2_fixed_A1.jpeg)](General%20Calc/export/fixed/stage2_fixed_A1.jpeg)
+[![Чертёж второй ступени: профили, каналы и треугольники скоростей](General%20Calc/export/axial_short/stage2_axial_A0.jpeg)](General%20Calc/export/axial_short/stage2_axial_A0.jpeg)
 
-[Скачать чертёж в DXF](General%20Calc/export/fixed/stage2_fixed_A1.dxf)
+[DXF для CAD](General%20Calc/export/axial_short/stage2_axial_A0.dxf) · [PDF для печати в масштабе 100 %](General%20Calc/export/axial_short/stage2_axial_A0.pdf)
 
 ## Быстрый запуск
 
@@ -60,7 +60,7 @@ source .venv/bin/activate
 python -m pip install jupyterlab ipykernel "numpy>=2,<3" scipy pandas matplotlib ezdxf
 python -m ipykernel install --user --name turbinis-curs --display-name "Python (Turbinis-Curs)"
 cd "General Calc"
-python -m jupyterlab TVD_1CBK_2st_10000h-General.ipynb
+python -m jupyterlab TVD_1CBK_2st_10000h-General-changes-wide2.ipynb
 ```
 
 В Windows создайте окружение командой `py -m venv .venv`, затем активируйте его через `.venv\Scripts\Activate.ps1` в PowerShell. Остальные команды те же.
@@ -69,7 +69,7 @@ python -m jupyterlab TVD_1CBK_2st_10000h-General.ipynb
 
 1. Выберите ядро **Python (Turbinis-Curs)**.
 2. Выполните **Kernel → Restart Kernel and Run All Cells**.
-3. Просмотрите таблицы проверок и расчётные ведомости. Экспорт записывается в `General Calc/export/fixed/` при запуске из указанной папки.
+3. Просмотрите таблицы проверок и расчётные ведомости. При запуске из указанной папки экспорт по умолчанию записывается в `General Calc/export/axial_short/`.
 
 Все исходные данные находятся в ноутбуке. Повторный запуск обновляет экспортируемые файлы. При нарушении проверяемых балансов, неразрывности или контрольной суммы геометрии расчёт останавливается до экспорта.
 
@@ -89,7 +89,6 @@ python -m jupyterlab TVD_1CBK_2st_10000h-General.ipynb
 | Проверки профилей | [`profile_checks.csv`](General%20Calc/export/fixed/profile_checks.csv) |
 | Нагрузки и напряжения рабочих лопаток | [`rotor_loads_and_stresses.csv`](General%20Calc/export/fixed/rotor_loads_and_stresses.csv) |
 | Сравнение материалов и оценки ресурса пера | [`resource_material_comparison.csv`](General%20Calc/export/fixed/resource_material_comparison.csv) |
-| Чертёж второй ступени А1 | [`stage2_fixed_A1.dxf`](General%20Calc/export/fixed/stage2_fixed_A1.dxf) |
 | Контуры и координаты профилей второй ступени | [`profiles/`](General%20Calc/export/fixed/profiles/) |
 | Координаты треугольников скоростей | [`triangles/`](General%20Calc/export/fixed/triangles/) |
 
