@@ -1,22 +1,11 @@
 """Construct the six planar cascade profiles of stage 2 in notebook coordinates (mm)."""
-import json
-from pathlib import Path
 from dataclasses import dataclass
 from math import comb
 
 import numpy as np
 from scipy.optimize import brentq, minimize
 from shapely import maximum_inscribed_circle
-from shapely.affinity import translate
 from shapely.geometry import Polygon
-
-ROOT = Path(__file__).resolve().parent
-EXPORT = ROOT.parent / 'export/axial_short'
-SOURCE = json.loads((ROOT / 'sections.json').read_text(encoding='utf-8'))
-METHODS = ('Волков', 'Wang')
-ROWS = ('СА2', 'РК2')
-SECTION_NAMES = ('Втулка', 'Среднее', 'Периферия')
-
 
 def unit(v):
     return v / np.linalg.norm(v)
@@ -68,7 +57,7 @@ def trace(curves, samples=160):
 
 
 def controls(a, b, ta, tb, fractions):
-    # Intersection of the endpoint tangents. Volkov's upper base is 1/3 of the lower one.
+    # Intersection of the endpoint tangents.
     distances = np.linalg.solve(np.column_stack([ta, tb]), b-a)
     if np.min(distances) <= 0:
         raise ValueError(f'Tangent intersection outside segment: {distances}')
@@ -132,67 +121,41 @@ def reference_geometry(p):
     return a, d, b, e, throat, ts, tp, us, up, throat_tan, rear_arc, front_arc
 
 
-def section(method, p):
+def section(p):
     a,d,b,e,throat,ts,tp,us,up,throat_tan,rear_arc,front_arc = reference_geometry(p)
-    if method == 'Wang':
-        fair_front = fair_cubic(a, throat, ts, throat_tan)
-        fair_pressure = fair_cubic(d, e, tp, up)
-        full_front = controls(a, throat, ts, throat_tan, (.94, .94))
-        full_pressure = controls(d, e, tp, up, (.27, .27))
+    fair_front = fair_cubic(a, throat, ts, throat_tan)
+    fair_pressure = fair_cubic(d, e, tp, up)
+    full_front = controls(a, throat, ts, throat_tan, (.94, .94))
+    full_pressure = controls(d, e, tp, up, (.27, .27))
 
-        def wang_sides(blend):
-            cp = fair_front + blend*(full_front-fair_front)
-            first = 3*(cp[3]-cp[2])
-            second = 6*(cp[3]-2*cp[2]+cp[1])
-            curvature = cross(first, second)/np.linalg.norm(first)**3
-            suction = [Curve(cp), quartic_tail(throat, b, throat_tan, us, curvature)]
-            pressure = [Curve(fair_pressure + blend*(full_pressure-fair_pressure))]
-            return suction, pressure
-    elif method == 'Волков':
-        # The baseline circle supplies its centre and the direction defining epsilon.
-        direction = unit(np.diff(p['design_contacts'], axis=0)[0])
-        thick_tan = -normal(direction)
-        center = np.array(p['thickness_center'])
-        half = p['max_thickness_mm']/2
-        upper, lower = center+half*direction, center-half*direction
-        def piece(start, end, t0, t1):
-            cp = controls(start, end, t0, t1, (2/3, 2/3))
-            return Curve(cp)  # Rational Bezier with all weights equal to 1.
-        suction = [piece(a, upper, ts, thick_tan), piece(upper, throat, thick_tan, throat_tan),
-                   piece(throat, b, throat_tan, us)]
-        pressure = [piece(d, lower, tp, thick_tan), piece(lower, e, thick_tan, up)]
-    else:
-        raise ValueError(f'Unknown method: {method}')
+    def wang_sides(blend):
+        cp = fair_front + blend*(full_front-fair_front)
+        first = 3*(cp[3]-cp[2])
+        second = 6*(cp[3]-2*cp[2]+cp[1])
+        curvature = cross(first, second)/np.linalg.norm(first)**3
+        suction = [Curve(cp), quartic_tail(throat, b, throat_tan, us, curvature)]
+        pressure = [Curve(fair_pressure + blend*(full_pressure-fair_pressure))]
+        return suction, pressure
+
     def contour(suction, pressure):
         return suction + rear_arc + [v.reverse() for v in pressure[::-1]] + front_arc
 
-    if method == 'Wang':
-        def thickness_error(blend):
-            poly = Polygon(trace(contour(*wang_sides(blend))))
-            return 2*maximum_inscribed_circle(poly, tolerance=.00005).length-p['max_thickness_mm']
-        upper = 1.
-        if thickness_error(0.) > 0:
-            # A change in the cascade angles can put the fair curve above the
-            # prescribed thickness. Shorten suction handles and lengthen
-            # pressure handles until the target is bracketed on a valid ring.
-            full_front = controls(a, throat, ts, throat_tan, (.27, .27))
-            full_pressure = controls(d, e, tp, up, (.94, .94))
-            for upper in np.linspace(.025, 1., 40):
-                poly = Polygon(trace(contour(*wang_sides(upper))))
-                if not poly.is_valid:
-                    raise ValueError(f"Wang: no simple profile brackets the thickness of {p['row']}/{p['section']}")
-                if thickness_error(upper) <= 0:
-                    break
-        blend = brentq(thickness_error, 0., upper, xtol=1e-7)
-        suction, pressure = wang_sides(blend)
+    def thickness_error(blend):
+        poly = Polygon(trace(contour(*wang_sides(blend))))
+        return 2*maximum_inscribed_circle(poly, tolerance=.00005).length-p['max_thickness_mm']
+    upper = 1.
+    if thickness_error(0.) > 0:
+        # A change in the cascade angles can put the fair curve above the
+        # prescribed thickness. Shorten suction handles and lengthen
+        # pressure handles until the target is bracketed on a valid ring.
+        full_front = controls(a, throat, ts, throat_tan, (.27, .27))
+        full_pressure = controls(d, e, tp, up, (.94, .94))
+        for upper in np.linspace(.025, 1., 40):
+            poly = Polygon(trace(contour(*wang_sides(upper))))
+            if not poly.is_valid:
+                raise ValueError(f"Wang: no simple profile brackets the thickness of {p['row']}/{p['section']}")
+            if thickness_error(upper) <= 0:
+                break
+    blend = brentq(thickness_error, 0., upper, xtol=1e-7)
+    suction, pressure = wang_sides(blend)
     return contour(suction, pressure)
-
-
-def check_profile(method, p, curves):
-    poly = Polygon(trace(curves, 320))
-    gap = poly.distance(translate(poly, yoff=p['pitch_mm']))
-    diameter = 2*maximum_inscribed_circle(poly,tolerance=.00005).length
-    if not poly.is_valid or abs(gap-p['throat_mm'])>.002 or abs(diameter-p['max_thickness_mm'])>.002:
-        raise ValueError(f"Geometry check failed for {method}, {p['row']}, {p['section']}")
-    return [method, p['row'], SECTION_NAMES[p['section']//2], p['throat_mm'], gap,
-            p['max_thickness_mm'], diameter]

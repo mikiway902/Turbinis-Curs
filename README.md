@@ -48,6 +48,8 @@
 
 [DXF для CAD](General%20Calc/export/axial_short/stage2_axial_A0.dxf) · [PDF для печати в масштабе 100 %](General%20Calc/export/axial_short/stage2_axial_A0.pdf)
 
+[Итоговый DXF по Wang — СА2 и РК2 с углами и треугольниками скоростей, 1:1](<General Calc/Wang/Wang — СА2 и РК2 с углами 1к1.dxf>) · [Ноутбук для пересчёта](<General Calc/Wang/Профили Wang.ipynb>)
+
 ## Быстрый запуск
 
 Нужен **Python 3.10+**. Ноутбук рассчитан на **NumPy 2.x**; остальные используемые библиотеки перечислены в команде установки.

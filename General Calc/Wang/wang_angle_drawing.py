@@ -11,6 +11,8 @@ from ezdxf.enums import TextEntityAlignment
 import matplotlib.pyplot as plt
 import numpy as np
 
+from profiles import Arc
+
 
 SECTIONS = ('Втулка', 'Среднее сечение', 'Периферия')
 ANGLE_LAYERS = ('ANG_FLOW_IN','ANG_METAL_IN','ANG_INCIDENCE','ANG_METAL_OUT','ANG_FLOW_OUT',
@@ -37,22 +39,6 @@ def angle_between(first, second):
 
 def formatted(value):
     return f'{value:.3f}'.replace('.', ',')
-
-
-def read_sections(model):
-    """The validated DXF writes each section starting with its full-size chord."""
-    sections = []
-    for entity in list(model):
-        if entity.dxftype() == 'TEXT':
-            model.delete_entity(entity)
-            continue
-        if entity.dxf.layer == 'CHORD':
-            sections.append([])
-        sections[-1].append(entity)
-    expected = Counter(CHORD=1, CAMBER=1, PROFILE=7, ADJACENT_TE=2, D_MAX=1, THROAT=1)
-    if len(sections) != 6 or any(Counter(e.dxf.layer for e in part) != expected for part in sections):
-        raise ValueError('Ожидались шесть контуров Wang с хордами и средними линиями')
-    return sections
 
 
 def text(model, x, y, value, height=2.1, layer='ANGLE_TEXT', right=False):
@@ -84,27 +70,35 @@ def degree_arc(model, at, first, second, radius, label, expected, layer, label_o
     return arc
 
 
-def add_neighbor(model, group, rear, pitch, hand):
-    shift = np.array([hand*pitch, 0.])
-    adjacent_arcs = []
-    for entity in group:
-        if entity.dxf.layer != 'PROFILE':
-            continue
-        copy = entity.copy()
-        copy.dxf.layer = 'ADJACENT_PROFILE'
-        copy.translate(*shift, 0)
-        model.add_entity(copy)
-        if copy.dxftype() == 'ARC':
-            adjacent_arcs.append(copy)
+def profile_geometry(model, p, curves, m, front, hand):
+    def xy(points):
+        local = np.asarray(points) - p['le']
+        return front + local[..., ::-1] * [hand, -1]
 
-    # The source records just the two trailing-edge arcs of this same neighbor.
-    # Confirm the side of the passage and remove the coincident fragments.
-    for guide in (e for e in group if e.dxf.layer == 'ADJACENT_TE'):
-        assert any(guide.start_point.isclose(arc.start_point) and
-                   guide.end_point.isclose(arc.end_point) and
-                   guide.dxf.center.isclose(arc.dxf.center) for arc in adjacent_arcs)
-        model.delete_entity(guide)
+    rear = xy(p['te'])
+    model.add_line(front, rear, dxfattribs={'layer':'CHORD', 'linetype':'DASHED', 'ltscale':.1})
+    model.add_lwpolyline(xy(m['camber']), dxfattribs={'layer':'CAMBER'})
+    shift = np.array([hand*p['pitch_mm'], 0.])
+    for curve in curves:
+        attrs = {'layer':'PROFILE'}
+        if isinstance(curve, Arc):
+            center = xy(curve.center)
+            vectors = xy(curve.trace(np.array([0.,1.]))) - center
+            angles = np.degrees(np.arctan2(vectors[:,1],vectors[:,0]))
+            if hand * (curve.end - curve.start) < 0:
+                angles = angles[::-1]
+            entity = model.add_arc(center, curve.radius, *angles, dxfattribs=attrs)
+        else:
+            points = xy(curve.points)
+            xyz = np.column_stack([points, np.zeros(len(points))])
+            entity = model.add_open_spline(xyz, degree=len(points)-1, dxfattribs=attrs)
+        neighbor = entity.copy()
+        neighbor.dxf.layer = 'ADJACENT_PROFILE'
+        neighbor.translate(*shift, 0)
+        model.add_entity(neighbor)
 
+    model.add_circle(xy(m['center']), m['diameter']/2, dxfattribs={'layer':'D_MAX'})
+    line(model, *xy(m['gap_end']), 'THROAT')
     a, b = sorted((rear, rear+shift), key=lambda point: point[0])
     dim = model.add_linear_dim(
         base=(a[0], a[1]-2.45), p1=a, p2=b, angle=0, dimstyle='Standard', text='t = <>',
@@ -112,23 +106,20 @@ def add_neighbor(model, group, rear, pitch, hand):
                   'dimexo':.35, 'dimdec':3, 'dimrnd':.001, 'dimzin':0, 'dimdsep':44},
         dxfattribs={'layer':'PITCH_DIM'})
     dim.render()
+    return rear
 
 
-def geometry(model, group, p, throat_deg, index, column_center):
+def geometry(model, section, index, column_center):
+    p, curves, m = section
+    throat_deg = m['angle']
     stator = p['row']=='СА2'
     hand = 1 if stator else -1
     column, row = index % 3, index // 3
     x, top = column_center-68, 254 - 113*row
     front = np.array([x+(43 if stator else 26), top-39.])
-    chord_entity = group[0]
-    offset = front - np.array(chord_entity.dxf.start)[:2]
-    for entity in group:
-        entity.translate(*offset, 0)
-    rear = np.array(chord_entity.dxf.end)[:2]
+    rear = profile_geometry(model, p, curves, m, front, hand)
     along = unit(rear-front)
     chord = np.subtract(p['te'], p['le'])
-    np.testing.assert_allclose(rear-front,[hand*chord[1],-chord[0]],atol=1.e-8,rtol=0)
-    add_neighbor(model, group, rear, p['pitch_mm'], hand)
 
     circ = np.array([float(hand),0.])
     def direction(angle, outlet=False):
@@ -292,10 +283,13 @@ def preview(doc, path, width, bottom):
     plt.close(fig)
 
 
-def write(source, sections, measured, destination, *, velocity_sections):
-    doc=ezdxf.readfile(source)
+def write(sections, destination, *, velocity_sections):
+    doc=ezdxf.new('R2010',setup=True,units=4)
     model=doc.modelspace()
-    groups=read_sections(model)
+    for name,color,weight in [('PROFILE',7,35),('CHORD',8,13),('THROAT',4,18),
+                              ('D_MAX',3,13),('CAMBER',6,18)]:
+        doc.layers.new(name,dxfattribs={'color':color,'lineweight':weight})
+    doc.styles.new('SectionText',dxfattribs={'font':'Arial.ttf'})
     doc.header['$MEASUREMENT']=1
     doc.header['$LUPREC']=doc.header['$AUPREC']=3
     for name,color in COLORS.items():
@@ -344,12 +338,11 @@ def write(source, sections, measured, destination, *, velocity_sections):
         text(model,center-150,-30,'Вход РК2 (1) и выход РК2 (2)     ·     1 мм = 1 м/с',5.)
 
     checks=[]
-    wang=measured.loc[measured['Метод']=='Wang'].set_index(['Венец','Сечение'])
-    for index,(group,p) in enumerate(zip(groups,sections,strict=True)):
+    for index,section in enumerate(sections):
+        p = section[0]
         if (p['row'],p['section']) != (('СА2','РК2')[index//3],2*(index%3)):
             raise ValueError('Нарушена последовательность сечений СА2 и РК2')
-        result=wang.loc[(p['row'],('Втулка','Среднее','Периферия')[index%3])]
-        checks += geometry(model,group,p,result['Угол по горлу, °'],index,centers[index%3])
+        checks += geometry(model,section,index,centers[index%3])
     triangle_checks=draw_triangles(model,velocity_sections,centers)
 
     # The paper view and the model have the same physical size.
@@ -377,8 +370,8 @@ def write(source, sections, measured, destination, *, velocity_sections):
     assert Counter(e.dxftype() for e in neighbors) == {'SPLINE':18, 'ARC':24}
     pitch_dims = check.modelspace().query('DIMENSION[layer=="PITCH_DIM"]')
     np.testing.assert_allclose([d.get_measurement() for d in pitch_dims],
-                               [p['pitch_mm'] for p in sections], atol=1.e-8, rtol=0)
-    for dimension, p in zip(pitch_dims, sections, strict=True):
+                               [p['pitch_mm'] for p, _, _ in sections], atol=1.e-8, rtol=0)
+    for dimension, (p, _, _) in zip(pitch_dims, sections, strict=True):
         labels = [e.dxf.text for e in dimension.virtual_entities() if e.dxftype()=='MTEXT']
         assert labels == ['t = '+formatted(p['pitch_mm'])]
     for handles, vertices, arcs in triangle_checks:
