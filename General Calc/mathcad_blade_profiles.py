@@ -256,7 +256,7 @@ def draw_profiles(sections, profiles, destination):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--output-dir", type=Path, default=Path(__file__).parent / "export" / "mathcad_uryadov")
+    parser.add_argument("--output-dir", type=Path, default=Path(__file__).parent / "export" / "old" / "mathcad_uryadov")
     args = parser.parse_args()
     sections = calculate_sections()
     profiles = [build_profile(section) for section in sections]

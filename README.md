@@ -6,7 +6,7 @@
 
 Курсовой проект · Python / Jupyter · Чертежи DXF · Расчётные ведомости CSV
 
-[Открыть расчёт](General%20Calc/TVD_1CBK_2st_10000h-General.ipynb) · [Готовые результаты](General%20Calc/export/fixed/) · [Литература](General%20Calc/docs/)
+[Открыть расчёт](<General Calc/РК2 — втулочное сечение 1,5.ipynb>) · [Готовые результаты](General%20Calc/export/rk2_hub_area_1_5_optimal_pitch/) · [Литература](General%20Calc/docs/)
 
 </div>
 
@@ -14,7 +14,7 @@
 
 ## О проекте
 
-Проект турбовального двигателя с одним центробежным компрессором и двухступенчатой турбиной. Актуальный расчёт собран в одном Jupyter-ноутбуке: исходные данные, формулы, газодинамика, геометрия лопаток, проверки прочности и экспорт.
+Проект турбовального двигателя с одним центробежным компрессором и двухступенчатой турбиной. Текущий ноутбук рассчитывает вариант РК2 с увеличенным втулочным сечением и использует газодинамику, геометрию и функции исходного [ноутбука турбины](<General Calc/TVD_1CBK_2st_10000h-General-changes-wide2.ipynb>).
 
 **Текущий вариант — номинальная рабочая точка с фиксированной проточной частью**, а не подбор геометрии или расчёт вне номинального режима.
 
@@ -25,7 +25,7 @@
 | Наружный диаметр проточной части | **216,289 мм** |
 | Степень повышения давления в компрессоре | **5** |
 | Температура газа перед турбиной | **1250 К** |
-| Число лопаток СА1 / РК1 / СА2 / РК2 | **13 / 14 / 17 / 19** |
+| Число лопаток СА1 / РК1 / СА2 / РК2 | **28 / 59 / 47 / 61** |
 | Профилирование | **20 сечений**, по 5 на каждый венец |
 | Основной материал рабочих лопаток | **ЖС6У**, равноосное литьё |
 | База проверки длительной прочности | **10 000 ч** |
@@ -40,13 +40,11 @@
 - **Потери решёток:** профильные и концевые потери, сопоставление с принятыми коэффициентами скорости.
 - **Прочность РК1 и РК2:** площади и моменты инерции сечений, центробежные и газовые нагрузки, изгибные напряжения.
 - **Длительная прочность:** оценка по Ларсону — Миллеру для ЖС6У, сравнение с ЖС6К для РК2 и отдельные архивные результаты.
-- **Экспорт:** чертёж второй ступени на листе А0, DXF-профили, координаты для сплайнов и подробные CSV-ведомости.
+- **Экспорт:** чертёж второй ступени 1:1, лист А0, отдельные DXF сечений и треугольников скоростей, точки для КОМПАС-3D и расчётные ведомости.
 
 ## Чертёж второй ступени
 
-[![Чертёж второй ступени: профили, каналы и треугольники скоростей](General%20Calc/export/axial_short/stage2_axial_A0.jpeg)](General%20Calc/export/axial_short/stage2_axial_A0.jpeg)
-
-[DXF для CAD](General%20Calc/export/axial_short/stage2_axial_A0.dxf) · [PDF для печати в масштабе 100 %](General%20Calc/export/axial_short/stage2_axial_A0.pdf)
+[Текущий чертёж 1to1RESULT для КОМПАС](<General Calc/export/rk2_hub_area_1_5_optimal_pitch/1to1RESULT Профилирование СА2 и РК2.dxf>)
 
 [Итоговый DXF по Wang — СА2 и РК2 с углами и треугольниками скоростей, 1:1](<General Calc/Wang/Wang — СА2 и РК2 с углами 1к1.dxf>) · [Ноутбук для пересчёта](<General Calc/Wang/Профили Wang.ipynb>)
 
@@ -62,7 +60,7 @@ source .venv/bin/activate
 python -m pip install jupyterlab ipykernel "numpy>=2,<3" scipy pandas matplotlib ezdxf
 python -m ipykernel install --user --name turbinis-curs --display-name "Python (Turbinis-Curs)"
 cd "General Calc"
-python -m jupyterlab TVD_1CBK_2st_10000h-General-changes-wide2.ipynb
+python -m jupyterlab "РК2 — втулочное сечение 1,5.ipynb"
 ```
 
 В Windows создайте окружение командой `py -m venv .venv`, затем активируйте его через `.venv\Scripts\Activate.ps1` в PowerShell. Остальные команды те же.
@@ -71,28 +69,29 @@ python -m jupyterlab TVD_1CBK_2st_10000h-General-changes-wide2.ipynb
 
 1. Выберите ядро **Python (Turbinis-Curs)**.
 2. Выполните **Kernel → Restart Kernel and Run All Cells**.
-3. Просмотрите таблицы проверок и расчётные ведомости. При запуске из указанной папки экспорт по умолчанию записывается в `General Calc/export/axial_short/`.
+3. Просмотрите таблицы проверок и расчётные ведомости в `General Calc/export/rk2_hub_area_1_5_optimal_pitch/`.
 
-Все исходные данные находятся в ноутбуке. Повторный запуск обновляет экспортируемые файлы. При нарушении проверяемых балансов, неразрывности или контрольной суммы геометрии расчёт останавливается до экспорта.
+Ноутбук текущего варианта читает выбранную рабочую точку и контрольную сумму из `export/old/axial_short/`. Повторный запуск обновляет полный комплект файлов текущего варианта.
 
 > Геометрия закреплена в `STAGE_RINGS`, `CHANNEL_NODES` и `BLADE_SECTIONS`. Изменение исходных параметров не запускает автоматическое перепроектирование: согласованность нового варианта нужно проверять отдельно.
 
 ## Навигация по результатам
 
-Все файлы ниже находятся в [`General Calc/export/fixed/`](General%20Calc/export/fixed/).
+Текущая выгрузка находится в [`export/rk2_hub_area_1_5_optimal_pitch/`](General%20Calc/export/rk2_hub_area_1_5_optimal_pitch/).
 
 | Результат | Файл / каталог |
 | :--- | :--- |
-| Сводка номинального режима | [`nominal_summary.csv`](General%20Calc/export/fixed/nominal_summary.csv) |
-| Балансы и контрольные проверки | [`balances.csv`](General%20Calc/export/fixed/balances.csv) |
-| Подробный расчёт ступеней | [`stage_calculation.csv`](General%20Calc/export/fixed/stage_calculation.csv) |
-| Параметры газа по сечениям | [`gas_stations.csv`](General%20Calc/export/fixed/gas_stations.csv) |
-| Меридиональный контур | [`meridional_contour.csv`](General%20Calc/export/fixed/meridional_contour.csv) |
-| Проверки профилей | [`profile_checks.csv`](General%20Calc/export/fixed/profile_checks.csv) |
-| Нагрузки и напряжения рабочих лопаток | [`rotor_loads_and_stresses.csv`](General%20Calc/export/fixed/rotor_loads_and_stresses.csv) |
-| Сравнение материалов и оценки ресурса пера | [`resource_material_comparison.csv`](General%20Calc/export/fixed/resource_material_comparison.csv) |
-| Контуры и координаты профилей второй ступени | [`profiles/`](General%20Calc/export/fixed/profiles/) |
-| Координаты треугольников скоростей | [`triangles/`](General%20Calc/export/fixed/triangles/) |
+| Чертёж второй ступени 1:1 | [1to1RESULT Профилирование СА2 и РК2.dxf](<General Calc/export/rk2_hub_area_1_5_optimal_pitch/1to1RESULT Профилирование СА2 и РК2.dxf>) |
+| Лист А0 | [DXF](General%20Calc/export/rk2_hub_area_1_5_optimal_pitch/stage2_axial_A0.dxf) · [PDF](General%20Calc/export/rk2_hub_area_1_5_optimal_pitch/stage2_axial_A0.pdf) |
+| Отдельные DXF и координаты сечений СА2 и РК2 | [profiles/](General%20Calc/export/rk2_hub_area_1_5_optimal_pitch/profiles/) |
+| Точки спинки, корытца и средней линии для КОМПАС-3D | [Точки профилей/](<General Calc/export/rk2_hub_area_1_5_optimal_pitch/Точки профилей/>) |
+| Меридиональный DXF, линии проточной части и точки кромок | [Проточная часть/](<General Calc/export/rk2_hub_area_1_5_optimal_pitch/Проточная часть/>) |
+| Треугольники скоростей | [DXF с общим полюсом](General%20Calc/export/rk2_hub_area_1_5_optimal_pitch/stage2_velocity_common_origin.dxf) · [координаты вершин](General%20Calc/export/rk2_hub_area_1_5_optimal_pitch/triangles/) |
+| Оптимальный и фактический шаг | [`optimal_pitch.csv`](General%20Calc/export/rk2_hub_area_1_5_optimal_pitch/optimal_pitch.csv) |
+| НОД чисел лопаток | [`blade_count_pairs.csv`](General%20Calc/export/rk2_hub_area_1_5_optimal_pitch/blade_count_pairs.csv) |
+| Проверки профилей | [`profile_checks.csv`](General%20Calc/export/rk2_hub_area_1_5_optimal_pitch/profile_checks.csv) |
+
+Предыдущие выгрузки находятся в [`export/old/`](General%20Calc/export/old/). Исходный ноутбук турбины записывает туда [выгрузку с исходной геометрией РК2](General%20Calc/export/old/axial_short_optimal_pitch/).
 
 ## Структура репозитория
 
@@ -100,9 +99,9 @@ python -m jupyterlab TVD_1CBK_2st_10000h-General-changes-wide2.ipynb
 Turbinis-Curs/
 ├── README.md
 ├── General Calc/                         # актуальный расчёт
-│   ├── TVD_1CBK_2st_10000h-General.ipynb  # основной ноутбук
+│   ├── РК2 — втулочное сечение 1,5.ipynb   # текущий вариант
 │   ├── docs/                             # справочная литература
-│   └── export/fixed/                     # чертежи и ведомости
+│   └── export/                          # текущая выгрузка и old/
 └── OLD/                                  # предыдущие реализации
     ├── 1 attempt/
     └── 2 attempt/
