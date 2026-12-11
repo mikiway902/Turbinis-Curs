@@ -3,6 +3,7 @@
 import argparse
 import csv
 import os
+import shutil
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -27,6 +28,10 @@ def kompas_session(sdk, bin_dir):
     if program is None:
         raise RuntimeError("В папке Bin не найдено приложение КОМПАС-3D.")
     with TemporaryDirectory(prefix="rk2-kompas-") as config:
+        # Сохраняем настройки установленного КОМПАС в изолированном сеансе экспорта.
+        preferences = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ascon"
+        if preferences.is_dir():
+            shutil.copytree(preferences, Path(config) / "ascon")
         env = dict(os.environ, XDG_CONFIG_HOME=config)
         if env.get("DISPLAY"):
             env.setdefault("QT_QPA_PLATFORM", "xcb")
