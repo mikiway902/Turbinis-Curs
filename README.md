@@ -6,7 +6,7 @@
 
 Курсовой проект · Python / Jupyter · Чертежи DXF · Расчётные ведомости CSV
 
-[Открыть основной расчёт](<General Calc/TVD_1CBK_2st_10000h-General-changes-wide2.ipynb>) · [Готовые результаты](General%20Calc/export/vinogradov_main/) · [Техническое задание для повторной реализации](<General Calc/SPEC.md>) · [Литература](General%20Calc/docs/) · [Инструкция для ИИ](General%20Calc/docs/Literature-results/Literature/AGENTS.md)
+[Открыть основной расчёт](<General Calc/TVD_1CBK_2st_10000h-General-changes-wide2.ipynb>) · [Итоговые чертежи 1:1](General%20Calc/export/1TO1/) · [Расчётные ведомости](General%20Calc/export/vinogradov_main/) · [Техническое задание для повторной реализации](<General Calc/SPEC.md>) · [Литература](General%20Calc/docs/) · [Инструкция для ИИ](General%20Calc/docs/Literature-results/Literature/AGENTS.md)
 
 </div>
 
@@ -16,7 +16,7 @@
 
 Проект турбовального двигателя с одним центробежным компрессором и двухступенчатой турбиной. Основной ноутбук рассчитывает номинальную рабочую точку и обе ступени с законом $\alpha_1=\mathrm{const}$ за каждым сопловым аппаратом. Во всех четырёх венцах применены профили Виноградова. Для каждого рабочего колеса (РК) площадь сечения пера у втулки вдвое больше площади на периферии. Перо и диск образуют один блиск.
 
-[Результаты проверки и допущения](<General Calc/BLISK_REVIEW.md>) · [Четыре листа в PDF](General%20Calc/export/vinogradov_main/course_drawings.pdf) · [Площади РК1 и РК2](General%20Calc/export/vinogradov_main/rotor_taper.csv)
+[Результаты проверки и допущения](<General Calc/BLISK_REVIEW.md>) · [PDF для печати 1:1](General%20Calc/export/1TO1/course_drawings_1TO1.pdf) · [Четыре листа с увеличенными видами](General%20Calc/export/vinogradov_main/course_drawings.pdf) · [Площади РК1 и РК2](General%20Calc/export/vinogradov_main/rotor_taper.csv)
 
 | Параметр | Принятое значение |
 | :--- | :--- |
@@ -79,7 +79,9 @@ python -m jupyterlab "TVD_1CBK_2st_10000h-General-changes-wide2.ipynb"
 
 ## Навигация по результатам
 
-Текущая выгрузка находится в [`export/vinogradov_main/`](General%20Calc/export/vinogradov_main/).
+[**Итоговые файлы 1:1**](General%20Calc/export/1TO1/) собраны отдельно. В корне папки лежат четыре DXF и [общий PDF](General%20Calc/export/1TO1/course_drawings_1TO1.pdf). [Отдельные элементы](General%20Calc/export/1TO1/Детали/) можно импортировать в КОМПАС в миллиметрах. Для печати используйте 100 % без подгонки. На листах 1–3 контрольный отрезок равен 100 мм, на листе 4 — 50 мм.
+
+[Расчётные ведомости и листы с увеличенными видами](General%20Calc/export/vinogradov_main/) остаются в основном экспорте.
 
 | Результат | Файл / каталог |
 | :--- | :--- |
@@ -112,7 +114,9 @@ Turbinis-Curs/
 │   ├── Виноградов/                       # параметры профилей и построение
 │   ├── docs/                             # справочная литература
 │   ├── BLISK_REVIEW.md                   # проверка и ограничения
-│   └── export/vinogradov_main/           # выгрузка основного варианта
+│   └── export/
+│       ├── 1TO1/                         # итоговые чертежи 1:1
+│       └── vinogradov_main/              # ведомости и увеличенные виды
 └── OLD/                                  # предыдущие реализации
     ├── 1 attempt/
     ├── 2 attempt/
