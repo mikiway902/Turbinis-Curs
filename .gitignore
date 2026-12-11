@@ -1,0 +1,13 @@
+# Локальные файлы Jupyter и Python
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Резервные копии и временные файлы КОМПАС и офисных приложений
+*.bak
+~$*
+*.cd~
+*.fr~
+*.m3~

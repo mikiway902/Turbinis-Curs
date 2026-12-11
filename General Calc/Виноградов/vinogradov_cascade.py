@@ -260,12 +260,12 @@ def export_stage2_sheet(sections, profiles, filename):
     drawing.saveas(filename)
 
 
-def main_sections(reference, design, rk2_area_ratio):
-    """Восстанавливает все аналитические контуры и замыкает закон площадей РК2."""
+def main_sections(reference, design, rotor_area_ratio=2.):
+    """Фиксируем втулочное сечение каждого РК. Площади линейны по доле расхода."""
     if set(reference) != set(design.index):
         raise ValueError('Набор параметров должен охватывать все сечения четырёх венцов.')
-    if not np.isfinite(rk2_area_ratio) or rk2_area_ratio <= 2:
-        raise ValueError('Для РК2 задано отношение площадей больше двух.')
+    if rotor_area_ratio != 2.:
+        raise ValueError('Для обоих РК условие проекта F втулки / F периферии = 2.')
 
     def build(key, ratio):
         p = design.loc[key]
@@ -275,20 +275,20 @@ def main_sections(reference, design, rk2_area_ratio):
         return construct(spec, p['Угол установки, °'], p['Входной клин, °'], p['Угол выхода по металлу, °'], ratio)
 
     sections = {key: build(key, design.loc[key, 'Отношение длин касательных']) for key in reference}
-    keys = [('РК2', j) for j in range(5)]
-    fractions = np.array([reference[k]['mass_fraction'] for k in keys])
-    np.testing.assert_allclose(fractions, np.linspace(0, 1, 5))
-    middle = sections['РК2', 2].area
-    tip = 2*middle / (1 + rk2_area_ratio)
-    targets = tip*(rk2_area_ratio*(1-fractions) + fractions)
-    for key, target in zip(keys, targets, strict=True):
-        before = sections[key]
-        if np.isclose(before.area, target, rtol=1e-9, atol=0.):
-            continue
-        ratios = roots_on_grid(lambda ratio: build(key, ratio).area/target - 1., np.geomspace(.04, 25., 81))
-        ratio = min(ratios, key=lambda x: abs(np.log(x / before.ratio)), default=None)
-        if ratio is None:
-            raise ValueError(f'{key}: площадь {1e6*target:.5f} мм² недостижима при заданных углах.')
-        sections[key] = build(key, ratio)
-    np.testing.assert_allclose([sections[key].area for key in keys], targets, atol=0., rtol=1e-8)
+    for row in ('РК1', 'РК2'):
+        keys = [(row, j) for j in range(5)]
+        fractions = np.array([reference[k]['mass_fraction'] for k in keys])
+        np.testing.assert_allclose(fractions, np.linspace(0, 1, 5))
+        root = sections[row, 0].area
+        targets = root * (1 - fractions + fractions / rotor_area_ratio)
+        for key, target in zip(keys, targets, strict=True):
+            before = sections[key]
+            if np.isclose(before.area, target, rtol=1e-10, atol=0.):
+                continue
+            ratios = roots_on_grid(lambda ratio: build(key, ratio).area / target - 1., np.geomspace(.04, 25., 81))
+            ratio = min(ratios, key=lambda x: abs(np.log(x / before.ratio)), default=None)
+            if ratio is None:
+                raise ValueError(f'{key}: площадь {1e6*target:.5f} мм² недостижима при заданных углах.')
+            sections[key] = build(key, ratio)
+        np.testing.assert_allclose([sections[key].area for key in keys], targets, atol=0., rtol=1e-9)
     return sections
