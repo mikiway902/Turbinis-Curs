@@ -49,7 +49,7 @@ python -m jupyterlab TVD_1CBK_2st_10000h-General-changes-wide2.ipynb
 | [Виноградов](<General Calc/Виноградов/>) | Исходные параметры профилей и прежний путь импорта построителя |
 | [modules](<General Calc/modules/README.md>) · [tests](<General Calc/tests/>) | Расчёт, построение и проверка результатов |
 | [docs](<General Calc/docs/README.md>) | Задание, методика, отчёт, книги и образцы чертежей |
-| [export](<General Calc/export/MD/README.md>) | Автоматическая выгрузка по форматам, включая [чертежи 1:1](<General Calc/export/DXF/1TO1/>) |
+| [export](<General Calc/export/MD/README.md>) | Автоматическая выгрузка по форматам, включая [листы 1:1](<General Calc/export/PDF/1TO1/>) и [детали DXF](<General Calc/export/DXF/1TO1/Детали/>) |
 | [blueprints](<General Calc/blueprints/>) | Ручные чертежи и 3D-модель КОМПАС. Генератор эту папку не изменяет |
 | [OLD](OLD/README.md) | Три предыдущих варианта проекта |
 

@@ -9,14 +9,19 @@ from .guides import NORMALS, TANGENTS
 from .profiles import CAD_SECTIONS, CAD_VENETS, stage2_circles
 
 
-def render_stage2_dxf(dxf_path, pdf_path, jpeg_path, dpi=85, SHEET_W=1189, SHEET_H=841):
-    """Векторный PDF в натуральную величину листа и JPEG из того же DXF."""
+def render_stage2_dxf(dxf_path, *args, **kwargs):
+    """Основные листы читаем из опубликованных DXF."""
     import ezdxf
+
+    return render_sheet(ezdxf.readfile(dxf_path), *args, **kwargs)
+
+
+def render_sheet(doc, pdf_path, jpeg_path, dpi=85, SHEET_W=1189, SHEET_H=841):
+    """Векторный PDF и JPEG из одной модели листа."""
     from ezdxf.addons.drawing import Frontend, RenderContext
     from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration
     from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 
-    doc = ezdxf.readfile(dxf_path)
     with plt.rc_context({"pdf.fonttype": 42}):
         figure = plt.figure(figsize=(SHEET_W / 25.4, SHEET_H / 25.4), facecolor="white")
         try:
@@ -106,13 +111,11 @@ def render_hub_guides(dxf_path, image_path):
         plt.close(fig)
 
 
-def render_profile_circles(profiles, dxf_path, image_path):
-    """Цветная проверка шести пар по сплайнам и окружностям сохранённого листа 1:1."""
-    import ezdxf
+def render_profile_circles(profiles, space, image_path):
+    """Цветная проверка шести пар по сплайнам и окружностям листа 1:1."""
     from matplotlib.lines import Line2D
     from matplotlib.patches import Circle
 
-    space = ezdxf.readfile(dxf_path).modelspace()
     # На пару приходится четыре стенки, две кромки у выносок и одна Dmax.
     walls = iter(space.query('SPLINE[layer!="CAMBER"]'))
     cambers = iter(space.query('SPLINE[layer=="CAMBER"]'))

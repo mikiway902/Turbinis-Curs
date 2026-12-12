@@ -6,9 +6,47 @@ from ..config import SUCTION_TANGENT_COUNT
 from ..output.exports import ExportPaths
 from .check_unit import check_unit_set
 from .model import DrawingData
+from .profiles import CAD_SECTIONS, CAD_VENETS, edge_chord, profile_metal_edges
 from .render import render_hub_guides, render_profile_circles
 from .sheet import UNIT_SHEETS
+from .stage import local_stage_reaction
 from .unit import make_unit_sheet
+
+
+def write_blade_dimensions(model, space, path):
+    """Данные для КОМПАС в мм относительно входного конца средней линии каждой пары."""
+    import csv
+
+    cambers = iter(space.query('SPLINE[layer=="CAMBER"]'))
+    edges = iter(space.query('CIRCLE[layer=="PROFILE_EDGES"]'))
+    maxima = iter(space.query('CIRCLE[layer=="PROFILE_DMAX"]'))
+    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(
+            [
+                "row",
+                "section",
+                "reaction",
+                "pitch_mm",
+                "width_mm",
+                "chord_mm",
+                "gamma_deg",
+                *(f"{name}_{key}_mm" for name in ("in", "out", "max") for key in ("dx", "dy", "r")),
+            ]
+        )
+        for j, key, _ in CAD_SECTIONS:
+            rho = local_stage_reaction(
+                model.state["stages"][1], model.state["cfg"], model.radials[1]["sections"].iloc[j]
+            )
+            for row, _ in CAD_VENETS:
+                p = model.profiles[row, j]
+                origin = next(cambers).control_points[0]
+                next(cambers)  # Соседняя лопатка
+                values = [rho, p["pitch"] * 1000, p["bax"] * 1000, *edge_chord(profile_metal_edges(p)[0])]
+                for circle in (next(edges), next(edges), next(maxima)):
+                    x, y, _ = circle.dxf.center - origin
+                    values.extend((x, y, circle.dxf.radius))
+                writer.writerow([row, key, *(f"{value:.12g}" for value in values)])
 
 
 def export_unit_set(model: DrawingData, cad_checks, blisk_id):
@@ -20,16 +58,16 @@ def export_unit_set(model: DrawingData, cad_checks, blisk_id):
     output = model.output
     unit = ExportPaths(output.root, "1TO1")
     writer = PdfWriter()
+    sheets = {}
     for number, (stem, w, h, paper, title) in UNIT_SHEETS.items():
-        make_unit_sheet(model, number, unit)
+        sheets[number] = make_unit_sheet(model, number, unit)
         page = PdfReader(unit.pdf / (stem + ".pdf")).pages[0]
         writer.add_page(page)
         writer.add_outline_item(f"{number}. {' '.join(title)}", number - 1)
     writer.write(unit.pdf / "course_drawings_1TO1.pdf")
-    checks = check_unit_set(model, unit)
-    render_profile_circles(
-        model.profiles, unit.dxf / (UNIT_SHEETS[1][0] + ".dxf"), unit.png / "stage2_profile_circles.png"
-    )
+    checks = check_unit_set(model, unit, sheets)
+    write_blade_dimensions(model, sheets[1].modelspace(), unit.csv / "blade_dimensions.csv")
+    render_profile_circles(model.profiles, sheets[1].modelspace(), unit.png / "stage2_profile_circles.png")
 
     # В комплект 1:1 входят только проверенные детали, без листов с увеличенными видами.
     source_sheets = {
@@ -56,8 +94,8 @@ def export_unit_set(model: DrawingData, cad_checks, blisk_id):
 | Формат | Что открыть |
 |---|---|
 | [PDF](../PDF/) | [Все листы 1:1](../PDF/1TO1/course_drawings_1TO1.pdf) · [Все листы с увеличенными видами](../PDF/Основной/course_drawings.pdf) |
-| [CDW](../CDW/) | [Лопатки, А1](../CDW/Лопатки.cdw) · [Предпросмотр](../PNG/blades_A1.png) · КОМПАС-3D с SDK, §10.2 ноутбука |
-| [DXF](../DXF/) | [Листы и детали 1:1](../DXF/1TO1/) · [Основной комплект](../DXF/Основной/) |
+| [CDW](../CDW/) | [Лопатки, А1](../CDW/Лопатки.cdw) · [Предпросмотр](../PNG/blades_A1.png) · [Размеры и окружности](../CSV/blade_dimensions.csv) · КОМПАС-3D с SDK, §10.2 ноутбука |
+| [DXF](../DXF/) | [Детали 1:1](../DXF/1TO1/Детали/) · [Основной комплект](../DXF/Основной/) |
 | [JPEG](../JPEG/) | [Листы 1:1](../JPEG/1TO1/) · [Увеличенные виды](../JPEG/Основной/) |
 | [PNG](../PNG/) | [Средние линии и окружности СА2 и РК2](../PNG/stage2_profile_circles.png) · [Построения у втулки](../PNG/hub_guides.png) · [Напряжения в дисках](../PNG/disk_stresses.png) |
 | [CSV](../CSV/) | [Балансы](../CSV/balances.csv) · [Площади сечений](../CSV/rotor_taper.csv) · [Контроль DXF](../CSV/cad_checks.csv) · [Контроль масштаба](../CSV/scale_checks.csv) |
@@ -68,12 +106,12 @@ def export_unit_set(model: DrawingData, cad_checks, blisk_id):
 
 В пространстве модели DXF одна единица соответствует одному миллиметру. Для треугольников скоростей 1 мм соответствует 1 м/с. При печати выберите бумагу по размеру страницы и масштаб 100 % без подгонки. Измерьте контрольную линейку внизу слева.
 
-| Лист DXF | Формат, мм | Линейка |
+| Лист PDF | Формат, мм | Линейка |
 |---|---|---|
-| [1. Профили и треугольники скоростей](../DXF/1TO1/01_stage2_A0.dxf) | А0, 1189 × 841 | 100 мм |
-| [2. Блиск РК2 и сечения пера](../DXF/1TO1/02_blisk_A2.dxf) | А2, 594 × 420 | 100 мм |
-| [3. Продольный разрез, стык и меридиональное сечение](../DXF/1TO1/03_longitudinal_A2.dxf) | А2, 594 × 420 | 100 мм |
-| [4. Поперечные разрезы](../DXF/1TO1/04_transverse_A3.dxf) | А3, 297 × 420 | 50 мм |
+| [1. Профили и треугольники скоростей](../PDF/1TO1/01_stage2_A0.pdf) | А0, 1189 × 841 | 100 мм |
+| [2. Блиск РК2 и сечения пера](../PDF/1TO1/02_blisk_A2.pdf) | А2, 594 × 420 | 100 мм |
+| [3. Продольный разрез, стык и меридиональное сечение](../PDF/1TO1/03_longitudinal_A2.pdf) | А2, 594 × 420 | 100 мм |
+| [4. Поперечные разрезы](../PDF/1TO1/04_transverse_A3.pdf) | А3, 297 × 420 | 50 мм |
 
 [Отдельные построения](../DXF/1TO1/Детали/) включают [20 сечений](../DXF/1TO1/Детали/Сечения/), [профили с осевыми линиями](../DXF/1TO1/Детали/profiles/), [общий чертёж второй ступени](<../DXF/1TO1/Детали/1to1RESULT Профилирование СА2 и РК2.dxf>), [каналы](../DXF/1TO1/Детали/stage2_profiles_channels.dxf), [треугольники](../DXF/1TO1/Детали/stage2_velocity_triangles.dxf), [совмещённые векторы](../DXF/1TO1/Детали/stage2_velocity_common_origin.dxf) и [меридиональный контур](<../DXF/1TO1/Детали/Проточная часть/meridional_2d.dxf>).
 
@@ -83,13 +121,13 @@ def export_unit_set(model: DrawingData, cad_checks, blisk_id):
 
 На обоих РК диаметры кромок убывают от втулки к периферии. [Размеры всех сечений, мм](../CSV/profile_checks.csv) · [Проверка убывания кромок и площадей](../CSV/rotor_taper.csv).
 
-На обоих профилях каждой пары СА2 и РК2 и в сечениях пера на листе 2 средняя линия показана тонким штрихпунктиром. Её можно скрыть на слое `CAMBER`. Для обоих комплектов чертежей и точек КОМПАС используется один и тот же кубический сплайн.
+На обоих профилях каждой пары СА2 и РК2 и в сечениях пера на листе 2 средняя линия показана тонким штрихпунктиром. В деталях DXF её можно скрыть на слое `CAMBER`. Для обоих комплектов чертежей и точек КОМПАС используется один и тот же кубический сплайн.
 
 Во всех трёх сечениях на слое `PROFILE_EDGES` показаны только окружности кромок со стрелками диаметров. У СА2 входная окружность расположена на левой лопатке, выходная — на правой. У РК2 входная окружность расположена на правой лопатке, выходная — на левой. На слое `PROFILE_DMAX` окружность максимальной толщины показана на правой лопатке СА2 и левой лопатке РК2. Её диаметр в таблице листа уточнён по общей нормали к спинке и корытцу на аналитических кривых.
 
 На первом листе и в парных построениях вспомогательные линии у втулки показаны на правом профиле СА2 и левом профиле РК2. На слое `VINOGRADOV_TANGENTS` показаны касательные к спинке и обеим дугам корытца. На первом листе обоих комплектов сохранены оси каналов. Короткие нормали к дугам корытца на слое `VINOGRADOV_NORMALS` есть только в отдельных построениях. В [цветном фрагменте](../PNG/hub_guides.png) из общего DXF видно построение каждой спинки по {SUCTION_TANGENT_COUNT} касательным. Число касательных задаётся в [modules/config.py](../../modules/config.py) параметром `SUCTION_TANGENT_COUNT`. Для импорта чистых контуров используйте [профили](../DXF/1TO1/Детали/profiles/).
 
-JPEG предназначены для просмотра. Для измерений используйте DXF. Координаты сечений пера РК2 даны на листе 2. Корпус и стык показаны условно, как в [основном комплекте](../PDF/Основной/course_drawings.pdf). [Расчёт и ограничения](../../docs/project/BLISK_REVIEW.md).
+JPEG предназначены для просмотра. Для измерений используйте DXF из папки «Детали». Координаты сечений пера РК2 даны на листе 2. Корпус и стык показаны условно, как в [основном комплекте](../PDF/Основной/course_drawings.pdf). [Расчёт и ограничения](../../docs/project/BLISK_REVIEW.md).
 
 Идентификатор блисков `{blisk_id}`.
 """,

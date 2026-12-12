@@ -31,6 +31,10 @@ def stage2_velocity_triangles(result, radial_sections):
     return triangles
 
 
+def channel_samples(distance):
+    return np.unique(np.searchsorted(distance, np.linspace(0.0, distance[-1], 8)))
+
+
 def stage2_circles(profile):
     centers = profile["inscribed_circle_centers"] * 1000
     diameters = profile["local_width"] * 1000
@@ -38,8 +42,7 @@ def stage2_circles(profile):
     if not (profile["geometry_valid"] and len(centers) == len(diameters) == len(reduced) > 1):
         raise ValueError("Для вывода окружностей нужен проверенный канал")
     distance = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(centers, axis=0), axis=1))]
-    sample = np.unique(np.searchsorted(distance, np.linspace(0.0, distance[-1], 8)))
-    return centers, diameters, reduced, distance, sample
+    return centers, diameters, reduced, distance, channel_samples(distance)
 
 
 def blade_sheet_coordinates(points, row):

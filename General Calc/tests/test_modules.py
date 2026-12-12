@@ -6,13 +6,15 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import ezdxf
 import numpy as np
 import pandas as pd
 
 from modules.dxf.profiles import blade_sheet_coordinates, profile_metal_edges
+from modules.dxf.sheet import UNIT_SHEETS, unit_frame
+from modules.dxf.unit import make_unit_sheet
 from modules.output.exports import ExportPaths
 from modules.thermo.gas import h, inv_h
 from modules.kompas.blades import CHANNEL_CENTER_Y, blade_counts, draw_channel, profile_labels
@@ -48,6 +50,21 @@ class CalculationTests(unittest.TestCase):
 class DrawingTests(unittest.TestCase):
     def setUp(self):
         self.rows = [{"Венец": row, "Z": str(z)} for row, z in (("СА2", 41), ("РК2", 53)) for _ in range(5)]
+
+    def test_unit_sheets_render_without_dxf_files(self):
+        builders = ("unit_stage", "unit_blisk", "sheet_three", "sheet_four")
+        with TemporaryDirectory() as folder, patch("modules.dxf.unit.render_sheet") as render:
+            paths = ExportPaths(folder, "1TO1")
+            for number, name in enumerate(builders, 1):
+                sheet = unit_frame(number)
+                with patch("modules.dxf.unit." + name, return_value=sheet):
+                    doc = make_unit_sheet(None, number, paths)
+                self.assertIs(doc, sheet.doc)
+                stem, width, height, *_ = UNIT_SHEETS[number]
+                render.assert_called_with(
+                    doc, paths.pdf / f"{stem}.pdf", paths.jpeg / f"{stem}.jpeg", 85, width, height
+                )
+            self.assertEqual(list(paths.dxf.iterdir()), [])
 
     def test_blade_labels_by_section(self):
         source = SimpleNamespace(

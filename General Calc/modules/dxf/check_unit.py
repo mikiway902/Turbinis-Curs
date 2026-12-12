@@ -1,4 +1,4 @@
-"""Проверка физических размеров в DXF и PDF при масштабе 1:1."""
+"""Проверка физических размеров в модели листа и PDF при масштабе 1:1."""
 
 import numpy as np
 import pandas as pd
@@ -18,8 +18,8 @@ from .sheet import UNIT_SHEETS
 from .unit import unit_thickness_circle
 
 
-def check_unit_set(model: DrawingData, unit):
-    """Проверяем экспорт после чтения файлов. В измерениях не используем размерные надписи."""
+def check_unit_set(model: DrawingData, unit, sheets):
+    """Измеряем геометрию в памяти и проверяем сохранённый PDF."""
     import ezdxf
     from pypdf import PdfReader
 
@@ -50,7 +50,7 @@ def check_unit_set(model: DrawingData, unit):
     if len(pdf.pages) != 4:
         raise ValueError("Неполный комплект 1:1")
     for number, (stem, w, h, _, _) in UNIT_SHEETS.items():
-        doc = ezdxf.readfile(unit.dxf / (stem + ".dxf"))
+        doc = sheets[number]
         audit = doc.audit()
         if doc.units != ezdxf.units.MM or audit.fixes or audit.errors:
             raise ValueError(f"Проверить единицы и структуру {stem}")
@@ -60,7 +60,7 @@ def check_unit_set(model: DrawingData, unit):
             raise ValueError("Обнаружен размерный коэффициент")
         length = 50 if number == 4 else 100
         measure(
-            "Контрольный отрезок DXF",
+            "Контрольный отрезок модели",
             max(e.dxf.start.distance(e.dxf.end) for e in space.query('LINE[layer=="CHECK_1TO1"]')),
             length,
         )

@@ -267,7 +267,8 @@ def blade_counts(checks):
 
 class Source:
     def __init__(self, export):
-        self.sp = ezdxf.readfile(export / "DXF/1TO1/01_stage2_A0.dxf").modelspace()
+        detail = export / "DXF/1TO1/Детали/stage2_profiles_channels.dxf"
+        self.sp = ezdxf.readfile(detail).modelspace()
         self.csv = export / "CSV"
         by_radius = {
             r["Радиус"]: r for r in read_csv(self.csv / "stage_angles_by_radius.csv") if r["Ступень"] == "2"
@@ -288,19 +289,56 @@ class Source:
             (q["section"], q["station"], q["vertex"]): np.array([float(q["x_mm"]), float(q["y_mm"])])
             for q in read_csv(self.csv / "triangles/common_origin_vertices.csv")
         }
-        self.rho = [t.dxf.text.split("ρ = ")[1] for t in self.sp.query("TEXT") if "ρ = " in t.dxf.text]
-        if len(self.rho) != 3:
-            raise ValueError("Нет данных трёх сечений второй ступени")
+        dims = {(q["row"], q["section"]): q for q in read_csv(self.csv / "blade_dimensions.csv")}
+        self.dimensions = [dims[row, key] for key in KEYS for row in ROWS]
+        self.rho = [mm(float(dims["СА2", key]["reaction"]), 3) for key in KEYS]
+        self.add_construction()
+
+    def add_construction(self):
+        """Достраиваем окружности и оси в памяти в координатах пар из файла деталей."""
+        from ..dxf.profiles import CAD_SECTIONS, CAD_VENETS, blade_sheet_coordinates, channel_samples
+        from ..dxf.stage import add_reduced_channels
+
+        for col, (_, key, _) in enumerate(CAD_SECTIONS):
+            channels = []
+            for rotor, (row, tag) in enumerate(CAD_VENETS):
+                idx = 2 * col + rotor
+                main, _ = self.group("SPLINE", "CAMBER", 2, idx)
+                front = main.control_points[0, :2]
+                dims = self.dimensions[idx]
+                for name, layer in (
+                    ("in", "PROFILE_EDGES"),
+                    ("out", "PROFILE_EDGES"),
+                    ("max", "PROFILE_DMAX"),
+                ):
+                    offset = [float(dims[f"{name}_{axis}_mm"]) for axis in ("dx", "dy")]
+                    self.sp.add_circle(
+                        front + offset, float(dims[f"{name}_r_mm"]), dxfattribs={"layer": layer}
+                    )
+
+                data = np.loadtxt(
+                    self.csv / "profiles" / f"{tag}_{key}_circles.csv", delimiter=",", skiprows=1
+                )
+                centers = blade_sheet_coordinates(data[:, :2], row)
+                distance, diameter, reduced = data[:, 2:].T
+                sample = channel_samples(distance)
+                circles = self.group("CIRCLE", "CIRCLES", CHANNEL_ARCS, idx)
+                centers += np.asarray(circles[0].dxf.center)[:2] - centers[0]
+                near(centers[sample], [tuple(q.dxf.center)[:2] for q in circles])
+                near(diameter[sample], [2 * q.dxf.radius for q in circles])
+                self.sp.add_lwpolyline(centers, dxfattribs={"layer": "AXIS"})
+                channels.append((centers, diameter, reduced, distance, sample))
+            add_reduced_channels(self.sp, channels, CENTERS[col], CHANNEL_CENTER_Y, 1.0)
 
     def splines(self, index):
         for layer in ("SUCTION", "PRESSURE", "NEIGHBOR_SUCTION", "NEIGHBOR_PRESSURE", "CAMBER"):
             yield from self.group("SPLINE", layer, 2 if layer == "CAMBER" else 1, index)
 
     def group(self, kind, layer, count, index, total=6):
-        # В unit_stage пары идут по радиусам, внутри каждой колонки сначала СА2, потом РК2.
+        # В каждой колонке сначала СА2, потом РК2.
         result = self.sp.query(kind + f'[layer=="{layer}"]')
         if len(result) != count * total:
-            raise ValueError(f"Проверить слой {layer} в DXF первого листа")
+            raise ValueError(f"Проверить слой {layer} в геометрии профилей и каналов")
         return result[count * index : count * (index + 1)]
 
 
@@ -560,10 +598,9 @@ def verify(app, path, source, sdk):
                     cambers.append(coordinates)
                 near(weights, list(curve.weights) or np.ones(len(curve.control_points)))
                 near(knots, normalized_knots(curve))
-            pitch, width, chord, _ = source.group("LINE", "PROFILE_DIMS", 4, idx)
-            lines.extend(q.dxf.start.distance(q.dxf.end) for q in (chord, pitch, width))
+            dims = source.dimensions[idx]
+            lines.extend(float(dims[key]) for key in ("chord_mm", "pitch_mm", "width_mm"))
             diameters.extend(2 * q.dxf.radius for q in source.group("CIRCLE", "PROFILE_EDGES", 2, idx))
-            gamma = source.group("ARC", "PROFILE_DIMS", 3, idx)[2]
             row = source.rows[col]
             tags = ("β₁л, °", "β₂л, °") if rotor else ("α₀л, °", "α₁л, °")
             main, other = cambers
@@ -579,7 +616,7 @@ def verify(app, path, source, sdk):
                 [
                     float(row[tags[0]]),
                     float(row[tags[1]]),
-                    (gamma.dxf.end_angle - gamma.dxf.start_angle) % 360,
+                    float(dims["gamma_deg"]),
                 ]
             )
         check_dims(sdk, p.GetLineDimensions(), lines)

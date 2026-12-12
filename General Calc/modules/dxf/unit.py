@@ -18,7 +18,7 @@ from .profiles import (
     profile_mean_line,
     stage2_circles,
 )
-from .render import render_stage2_dxf
+from .render import render_sheet
 from .sheet import UNIT_SHEETS, grid_table, label, mm, unit_frame
 from .stage import (
     draw_reduced_channels,
@@ -360,6 +360,5 @@ def make_unit_sheet(model: DrawingData, number, unit):
     for t in s.msp.query("TEXT"):
         t.dxf.text = t.dxf.text.translate(digits)
         t.dxf.width = 1.09 if s.doc.styles.get("Standard").dxf.font.startswith("Ascon") else 0.73
-    filename = unit.dxf / (stem + ".dxf")
-    s.doc.saveas(filename)
-    render_stage2_dxf(filename, unit.pdf / (stem + ".pdf"), unit.jpeg / (stem + ".jpeg"), 85, w, h)
+    render_sheet(s.doc, unit.pdf / (stem + ".pdf"), unit.jpeg / (stem + ".jpeg"), 85, w, h)
+    return s.doc

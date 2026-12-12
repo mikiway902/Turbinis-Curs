@@ -164,15 +164,17 @@ def channel_sheet_bounds(circle_data):
     return (y - radius).min(), (y + radius).max()
 
 
-def draw_reduced_channels(sheet, circles, x, y, j, scale, *, compact=False):
-    channels = [circles[row, j] for row, _ in CAD_VENETS]
+def add_reduced_channels(space, channels, x, y, scale):
+    """Общая геометрия приведённых каналов для печати и КОМПАС."""
     low, high = np.array([channel_sheet_bounds(data) for data in channels]).T
     y0 = y - scale * (low.min() + high.max()) / 2
-    sheet.line((x, y0 + scale * low.min() - 6), (x, y0 + scale * high.max() + 6), "AXIS")
-    for side, label, (_, _, diameter, distance, sample) in zip((-1, 1), ("СА", "РК"), channels, strict=True):
+    space.add_line(
+        (x, y0 + scale * low.min() - 6), (x, y0 + scale * high.max() + 6), dxfattribs={"layer": "AXIS"}
+    )
+    for side, (_, _, diameter, distance, sample) in zip((-1, 1), channels, strict=True):
         for k in sample:
             start = 90 if side < 0 else -90
-            sheet.msp.add_arc(
+            space.add_arc(
                 (x, y0 - scale * distance[k]),
                 scale * diameter[k] / 2,
                 start,
@@ -182,9 +184,17 @@ def draw_reduced_channels(sheet, circles, x, y, j, scale, *, compact=False):
         # Огибающая окружностей переменного радиуса, отложенных по длине оси.
         r = diameter / 2
         slope = np.clip(np.gradient(r, distance), -1, 1)
-        sheet.poly(
-            np.c_[x + side * scale * r * np.sqrt(1 - slope**2), y0 - scale * (distance - r * slope)], "CHORD"
+        space.add_lwpolyline(
+            np.c_[x + side * scale * r * np.sqrt(1 - slope**2), y0 - scale * (distance - r * slope)],
+            dxfattribs={"layer": "CHORD"},
         )
+
+
+def draw_reduced_channels(sheet, circles, x, y, j, scale, *, compact=False):
+    channels = [circles[row, j] for row, _ in CAD_VENETS]
+    add_reduced_channels(sheet.msp, channels, x, y, scale)
+    for side, label, (_, _, diameter, _, _) in zip((-1, 1), ("СА", "РК"), channels, strict=True):
+        r = diameter / 2
         size, margin, baseline = (5.0, 12, 2.5) if compact else (17, 29, 8)
         sheet.text(label, (x + side * (scale * r.max() + margin), y - baseline), size, align="center")
 
