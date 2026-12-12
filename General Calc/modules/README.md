@@ -1,0 +1,54 @@
+# Модули расчёта турбины
+
+В [ноутбуке](../TVD_1CBK_2st_10000h-General-changes-wide2.ipynb) задаются условия, выбирается вариант и выводятся результаты. Держите папку `modules` рядом с ним. После изменения Python-файлов перезапустите ядро и выполните все ячейки, чтобы не использовать ранее импортированный код. [Установка и запуск](../../docs/calculation.md#быстрый-запуск).
+
+## Где что менять
+
+| Задача | Код |
+|---|---|
+| Исходные параметры | §1 ноутбука, [config.py](config.py) и [reference.py](reference.py) для исходной геометрии сравнения |
+| Сборка основного варианта | [design.py](design.py), [selection.py](selection.py), [cycle.py](cycle.py) и [gas.py](gas.py) |
+| Построение решёток | [curves.py](curves.py), [vinogradov.py](vinogradov.py), [profiles.py](profiles.py), [cascade.py](cascade.py) |
+| Потери, материалы, перо и диск | [losses.py](losses.py), [materials.py](materials.py), [strength.py](strength.py), [disks.py](disks.py) |
+| Ведомости, графики и независимая проверка | [reports.py](reports.py), [tables.py](tables.py), [exports.py](exports.py), [plots.py](plots.py), [checks.py](checks.py) |
+| Профили, точки и листы DXF | [Геометрия](dxf/profiles.py), [координаты](dxf/coordinates.py), [лист А0](dxf/stage.py), [листы 1:1](dxf/unit.py) и [публикация комплекта](dxf/package.py) |
+| Листы блиска и разрезов | [Общие данные](dxf/model.py), [блиск](dxf/blisk.py), [разрезы](dxf/assembly.py) |
+| Чтение и измерение DXF | [Основные листы](dxf/checks.py) и [комплект 1:1](dxf/check_unit.py) |
+| КОМПАС-3D | [Лист А1](kompas/blades.py), [таблица](kompas/table.py), [сеанс SDK](kompas/runtime.py), [запуск из Python](kompas/runner.py) |
+
+В §1 ноутбука хранятся параметры 20 сечений `PROFILE_INPUTS`. Файл [Параметры профилей.csv](../Виноградов/Параметры%20профилей.csv) служит отдельной копией. Для программного вызова основного расчёта можно использовать те же данные и настройки из §1.
+
+```python
+from io import StringIO
+
+import pandas as pd
+
+from modules.design import calculate_design
+from modules.tables import rk2_coordinates
+
+parameters = pd.read_csv(StringIO(PROFILE_INPUTS)).set_index(["Венец", "Сечение"], verify_integrity=True)
+result = calculate_design(search_settings, parameters, DESIGN_BLADE_COUNTS)
+coordinates = rk2_coordinates(result.profiles)
+```
+
+`calculate_design` возвращает режим, канал, радиальные распределения, варианты подбора и профили с проверками. Расчёт прочности пера и диска остаётся отдельными шагами. В расчёте используются метры, в данных чертежей и таблице координат — миллиметры. Размерности параметров указаны в именах полей и заголовках ведомостей.
+
+## Профили и углы
+
+На кромках концы средней линии лежат на окружностях. Направления касательных задаются углами по металлу из `beta_in_metal` и `beta_out_metal` для обоих венцов. На листе они обозначены α₀л, α₁л для СА и β₁л, β₂л для РК. Хорда соединяет концы средней линии. В треугольниках применяются углы потока. См. [Виноградов, рис. 1.2, с. 7](../docs/Literature-results/books/vinogradov/book.md#pdf-7).
+
+Числа лопаток в заголовках берутся из [ведомости профилей](../export/CSV/profile_checks.csv). Местная диффузорность сохраняется в этой ведомости в графе «Местное расширение». На чертежи её не выводим. Приведённая ширина канала учитывает высоту лопатки по [Михальцеву и Молякову, ч. 1, с. 83](../docs/Literature-results/books/turbine/book.md#pdf-84). В проекте Dр — максимум отношения приведённой ширины к её минимуму от входа до текущей точки. При Dр = 1 местного расширения нет. Например, Dр = 1,00047 означает расширение примерно на 0,047 %.
+
+## Экспорт и проверка
+
+Запускайте команды из `General Calc`. Первые две используют уже рассчитанные файлы из `export`. После изменения геометрии сначала выполните весь ноутбук.
+
+```bash
+python export_blades_cdw.py
+python export_rk2_kompas_table.py "export/CSV/Координаты профиля РК2.csv" "export/TBL/Координаты профиля РК2.tbl"
+python -m unittest discover -s tests -v
+```
+
+Для вызова из Python доступны `modules.kompas.export_blades(root)` и `modules.kompas.export_table(csv_path, target)`. SDK загружается в отдельном процессе. В Linux каталог `Bin` определяется в `/opt/ascon` или задаётся через `KOMPAS_BIN`. При отсутствии установки ноутбук пропускает CDW и TBL. Для предпросмотра CDW нужны конвертер PDF КОМПАС и `pdftoppm`.
+
+Генератор строит временный лист и повторно открывает его в КОМПАС. Он проверяет состав, подписи, координаты сплайнов, вершины углов, концевые касательные и автоматические размеры. После успешной проверки он заменяет [Лопатки.cdw](../export/CDW/Лопатки.cdw). Ручные чертежи и модель в [blueprints](../blueprints/) в генерации не участвуют.
