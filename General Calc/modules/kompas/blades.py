@@ -12,7 +12,14 @@ from tempfile import TemporaryDirectory
 import ezdxf
 import numpy as np
 
+from ..dxf.profiles import CAD_SECTIONS, CAD_VENETS, blade_sheet_coordinates, channel_samples
+from ..dxf.sheet import VELOCITY_SCALE
+from ..dxf.stage import add_reduced_channels
 from .runtime import kompas_session, load_sdk
+
+TEXT_HEIGHT_MM = 5.0
+INDEX_HEIGHT_MM = TEXT_HEIGHT_MM * 2 / 3
+DIM_INDEX_HEIGHT_MM = TEXT_HEIGHT_MM * 4 / 9
 
 
 def assign(obj, **attrs):
@@ -27,23 +34,23 @@ def commit(obj):
     return obj
 
 
-def rich(sdk, line, main, sub="", end="", size=5.0, italic=True):
+def rich(sdk, line, main, sub="", end=""):
     if isinstance(line, sdk.IText):
         line = line.GetTextLine(0) if line.GetCount() else line.Add()
     line.SetStr(main)
 
-    def style(item, h):
-        assign(sdk.ITextFont(item), FontName="GOST Type AU", Height=h, Italic=italic, WidthFactor=1.0)
+    def style(item, height=TEXT_HEIGHT_MM):
+        assign(sdk.ITextFont(item), FontName="GOST Type AU", Height=height, Italic=True, WidthFactor=1.0)
 
-    style(line.GetTextItem(0), size)
+    style(line.GetTextItem(0))
     if sub:
         for kind, txt in ((4, ""), (5, sub), (6, end)):
             item = line.Add()
             item.SetItemType(kind)
             if kind == 4:
-                item.SetSizeFactor(2)
+                item.SetSizeFactor(sdk.constants.ksTextMiddle)
             item.SetStr(txt)
-            style(item, size if kind == 6 else size * 2 / 3)
+            style(item, TEXT_HEIGHT_MM if kind == 6 else INDEX_HEIGHT_MM)
     # Без концевого элемента КОМПАС заменяет стиль последней строки стилем документа.
     line.Add().SetStr("")
 
@@ -83,11 +90,11 @@ class SheetView:
         assign(obj, Style=style)
         commit(self.coords(obj, **{"1": a, "2": b}))
 
-    def text(self, p, main, sub="", end="", size=5.0, italic=True):
+    def text(self, p, main, sub="", end=""):
         obj = self.g.GetDrawingTexts().Add()
         self.coords(obj, **{"": p})
         obj.SetAllocation(1)
-        rich(self.sdk, self.sdk.IText(obj), main, sub, end, size, italic)
+        rich(self.sdk, self.sdk.IText(obj), main, sub, end)
         commit(obj)
 
     def circle(self, p, r):
@@ -120,8 +127,8 @@ class SheetView:
         fmt = self.sdk.IDimensionText(obj)
         assign(fmt, Style=3, Accuracy=2, AutoNominalValue=True, DeviationOn=False, ToleranceOn=False)
         if main:
-            l = fmt.GetPrefix()
-            l.SetStr(main + "$s;" + sub + "$=")
+            # $s; задаёт малый нижний индекс в автоматическом размере КОМПАС.
+            fmt.GetPrefix().SetStr(main + "$s;" + sub + "$=")
         return self.sdk.IDimensionParams(obj)
 
     def dim(self, a, b, p, mode, main, sub):
@@ -216,7 +223,7 @@ def create(app, path, source, sdk):
         commit(sheet)
         a = SheetView(sdk, doc, 5.0, "Профили и приведённые каналы")
         draw_profiles(a, source)
-        b = SheetView(sdk, doc, 0.25, "Треугольники скоростей")
+        b = SheetView(sdk, doc, VELOCITY_SCALE, "Треугольники скоростей")
         draw_vectors(b, source)
         stamp = sheet.GetStamp()
         stamp.GetText(sdk.constants.ksStScale).SetStr("5:1")
@@ -229,13 +236,14 @@ def create(app, path, source, sdk):
 
 
 TITLES = ("Корневое сечение", "Среднее сечение", "Периферийное сечение")
+VECTOR_TITLES = ("Втулочное сечение", *TITLES[1:])
 INDICES = ("вт", "ср", "п")
 CENTERS = (172.0, 427.0, 682.0)
 KEYS = ("root", "middle", "tip")
 ROWS = ("СА2", "РК2")
 PROFILE_Y = (514.0, 368.634)
-SECTION_Y = (569.0, 438.634)
-TITLE_Y = (578.208, 447.687)
+SECTION_Y = (568.5, 438.2)
+TITLE_Y = (579.7, 449.4)
 # Общая горизонталь габаритных середин каналов на листе А1, мм по образцу КОМПАС.
 CHANNEL_CENTER_Y = 229.741
 CHANNEL_ARCS = 8
@@ -296,9 +304,6 @@ class Source:
 
     def add_construction(self):
         """Достраиваем окружности и оси в памяти в координатах пар из файла деталей."""
-        from ..dxf.profiles import CAD_SECTIONS, CAD_VENETS, blade_sheet_coordinates, channel_samples
-        from ..dxf.stage import add_reduced_channels
-
         for col, (_, key, _) in enumerate(CAD_SECTIONS):
             channels = []
             for rotor, (row, tag) in enumerate(CAD_VENETS):
@@ -384,7 +389,7 @@ def draw_pair(a, source, col, rotor):
     gamma = math.degrees(math.atan2(-chord[1], abs(chord[0])))
     a.line(front, rear)
     a.dim(front, rear, (front + rear) / 2 + normal * 12, 0, "b", ind)
-    a.dim(rear, tail, (rear + tail) / 2 - [0, 14], 1, "t", ind)
+    a.dim(rear, tail, (rear + tail) / 2 - [0, 17 if rotor else 14], 1, "t", ind)
     le, te = source.group("CIRCLE", "PROFILE_EDGES", 2, idx)
     c1, c2 = paper(le.dxf.center), paper(te.dxf.center)
     r1, r2 = le.dxf.radius * a.scale, te.dxf.radius * a.scale
@@ -408,7 +413,7 @@ def draw_pair(a, source, col, rotor):
         alpha1 = float(row["α₁л, °"])
         a.angle(inlet, 180 - alpha0, 180, 16, inlet + [8, 27], 1, "α", "0л." + ind)
         a.angle(rear, 180, 180 + alpha1, 15, rear + [-23, 9], -1, "α", "1л." + ind)
-        a.angle(rear, 180, 180 + gamma, 25, rear + [-25, -14], -1, "γ", ind)
+        a.angle(rear, 180, 180 + gamma, 25, rear + [-29, -14], -1, "γ", ind)
 
 
 def profile_labels(source):
@@ -457,14 +462,19 @@ def draw_channel(a, source, col, cx):
     extension = np.array([0, half_height + 3])
     a.line(center - extension, center + extension, 3)
     for sign, label in [(-1, "СА"), (1, "РК")]:
-        a.text((cx + sign * 35, 231), label, size=3.5, italic=False)
+        a.text((cx + sign * 35, 231), label)
+
+
+def velocity_scale_label(scale):
+    """Координаты векторов заданы в м/с, масштаб вида даёт длину на бумаге в мм."""
+    return f"Масштаб {mm(scale, 6)} мм/(м/с)"
 
 
 def draw_vectors(b, source):
-    b.text((425, 156), "Масштаб (1:4)", size=10.0, italic=False)
+    b.text((CENTERS[1], 161), velocity_scale_label(b.scale))
     for col, key in enumerate(KEYS):
         o = np.array([CENTERS[col] + 20, 133.0])
-        b.text(o + [0, 10], ("Втулочное сечение", *TITLES[1:])[col], italic=False)
+        b.text(o + [0, 15], VECTOR_TITLES[col])
         b.line(o - [64, 0], o + [41, 0])
         suffix = INDICES[col]
         for station, k in (("inlet", 1), ("outlet", 2)):
@@ -478,7 +488,7 @@ def draw_vectors(b, source):
                     side = -1
                     f = 0.84
                 elif sym == "W" and k == 2:
-                    shelf = o + [60, -16]
+                    shelf = o + [60, -19]
                     side = 1
                     f = 0.68
                 else:
@@ -493,22 +503,13 @@ def draw_vectors(b, source):
                     f = {"C": 0.74, "W": 0.72, "u": 0.5}[sym]
                 b.leader(shelf, x + (y - x) * f, side, sym, str(k), "=" + val + " м/с")
             alpha, beta = [math.degrees(math.atan2(o[1] - p[1], abs(p[0] - o[0]))) for p in (C, W)]
+            # Полки входных углов выносим выше линий векторов.
             if k == 1:
-                b.angle(o, 180, 180 + alpha, 58, o + [-65, -3], -1, "α", "1." + suffix, False)
-                b.angle(
-                    o,
-                    180,
-                    180 + beta,
-                    25,
-                    o + [(-39, -30, -24)[col], (-36, -34, -32)[col]],
-                    -1,
-                    "β",
-                    "1." + suffix,
-                    False,
-                )
+                b.angle(o, 180, 180 + alpha, 58, o + [-81, 3], -1, "α", "1." + suffix, False)
+                b.angle(o, 180, 180 + beta, 25, o + [-37, 3], -1, "β", "1." + suffix, False)
             else:
-                b.angle(o, -alpha, 0, 17, o + [9, -37], 1, "α", "2." + suffix, False)
-                b.angle(o, -beta, 0, 36, o + [49, -3], 1, "β", "2." + suffix, False)
+                b.angle(o, -alpha, 0, 17, o + [8, (-46, -41, -38)[col]], 1, "α", "2." + suffix, False)
+                b.angle(o, -beta, 0, 36, o + [49, 3], 1, "β", "2." + suffix, False)
 
 
 def verify_channels(g, source, scale):
@@ -539,6 +540,30 @@ def verify_channels(g, source, scale):
             )
 
 
+def check_line(sdk, line, *, index_height=INDEX_HEIGHT_MM):
+    """КОМПАС может изменить шрифт при сохранении, в том числе у индексов."""
+    parts = []
+    for item in line.GetTextItems():
+        value = item.GetStr()
+        if not value:
+            continue
+        font = sdk.ITextFont(item)
+        height = index_height if item.GetItemType() == sdk.constants.ksTItLowerDeviation else TEXT_HEIGHT_MM
+        if not font.IsItalic() or not math.isclose(font.GetHeight(), height, abs_tol=1e-6):
+            raise ValueError(f"Ожидался наклонный шрифт {height:g} мм в «{value}»")
+        parts.append(value)
+    return "".join(parts)
+
+
+def check_annotations(sdk, view, expected):
+    texts = sdk.IDrawingContainer(view).GetDrawingTexts()
+    actual = [
+        check_line(sdk, sdk.IText(texts.GetDrawingText(i)).GetTextLine(0)) for i in range(texts.GetCount())
+    ]
+    if sorted(actual) != sorted(expected):
+        raise ValueError(f"Проверить подписи вида «{view.GetName()}»")
+
+
 def verify(app, path, source, sdk):
     """Проверяем именно заново открытый CDW. SDK может изменить параметры при Update."""
     document = app.GetDocuments().Open(str(path), False, True)
@@ -553,7 +578,7 @@ def verify(app, path, source, sdk):
         if views.GetCount() != 3:
             raise ValueError("Ожидалось два вида помимо системного")
         profiles, vectors = views.GetView(1), views.GetView(2)
-        near([profiles.GetScale(), vectors.GetScale()], [5.0, 0.25])
+        near([profiles.GetScale(), vectors.GetScale()], [5.0, VELOCITY_SCALE])
         g = sdk.IDrawingContainer(profiles)
         p = sdk.ISymbols2DContainer(profiles)
         v = sdk.ISymbols2DContainer(vectors)
@@ -569,15 +594,14 @@ def verify(app, path, source, sdk):
             raise ValueError("Изменился состав профилей, каналов или треугольников скоростей")
 
         verify_channels(g, source, profiles.GetScale())
-        annotations = []
-        texts = g.GetDrawingTexts()
-        for i in range(texts.GetCount()):
-            line = sdk.IText(texts.GetDrawingText(i)).GetTextLine(0)
-            annotations.append("".join(line.GetTextItem(k).GetStr() for k in range(line.GetCount())))
-        for _, parts in profile_labels(source):
-            expected = "".join(parts)
-            if annotations.count(expected) != 1:
-                raise ValueError(f"Проверьте подпись в CDW «{expected}»")
+        annotations = ["".join(parts) for _, parts in profile_labels(source)]
+        check_annotations(sdk, profiles, annotations + ["СА", "РК"] * len(CENTERS))
+        check_annotations(sdk, vectors, [velocity_scale_label(vectors.GetScale()), *VECTOR_TITLES])
+        leaders = v.GetLeaders()
+        for i in range(leaders.GetCount()):
+            shelf = sdk.ILeader(leaders.GetLeader(i)).GetTextOnShelf()
+            for j in range(shelf.GetCount()):
+                check_line(sdk, shelf.GetTextLine(j))
 
         curves = g.GetNurbses()
         if curves.GetCount() != 36:
@@ -644,6 +668,8 @@ def check_dims(sdk, collection, expected, symbols=""):
         text = sdk.IDimensionText(get_item(i))
         if not text.IsAutoNominalValue():
             raise ValueError("Размер без автоматического значения")
+        check_line(sdk, text.GetPrefix(), index_height=DIM_INDEX_HEIGHT_MM)
+        check_line(sdk, text.GetNominalText())
         if symbols and not text.GetPrefix().GetStr().startswith(symbols[i] + "$"):
             raise ValueError("Допустимы только углы α, β и γ")
         # Точность подписи угла на чертеже 0,01°. CSV вершин и углов округляются отдельно.

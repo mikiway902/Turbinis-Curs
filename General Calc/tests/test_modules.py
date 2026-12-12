@@ -17,7 +17,14 @@ from modules.dxf.sheet import UNIT_SHEETS, unit_frame
 from modules.dxf.unit import make_unit_sheet
 from modules.output.exports import ExportPaths
 from modules.thermo.gas import h, inv_h
-from modules.kompas.blades import CHANNEL_CENTER_Y, blade_counts, draw_channel, profile_labels
+from modules.kompas.blades import (
+    CHANNEL_CENTER_Y,
+    blade_counts,
+    check_line,
+    draw_channel,
+    profile_labels,
+    velocity_scale_label,
+)
 from modules.output.tables import sample_wall_for_table, write_coordinates
 
 
@@ -50,6 +57,34 @@ class CalculationTests(unittest.TestCase):
 class DrawingTests(unittest.TestCase):
     def setUp(self):
         self.rows = [{"Венец": row, "Z": str(z)} for row, z in (("СА2", 41), ("РК2", 53)) for _ in range(5)]
+
+    def test_velocity_scale_in_paper_units(self):
+        self.assertEqual(velocity_scale_label(1 / 4), "Масштаб 0,25 мм/(м/с)")
+        self.assertEqual(velocity_scale_label(1 / 8), "Масштаб 0,125 мм/(м/с)")
+
+    def test_kompas_checks_font_of_labels_and_indices(self):
+        sdk = SimpleNamespace(ITextFont=lambda item: item, constants=SimpleNamespace(ksTItLowerDeviation=5))
+        line = Mock()
+        main, index = Mock(), Mock()
+        line.GetTextItems.return_value = [main, index]
+        for item, text, kind in ((main, "R", 0), (index, "вт", 5)):
+            item.GetStr.return_value = text
+            item.GetItemType.return_value = kind
+            item.IsItalic.return_value = True
+        main.GetHeight.return_value = 5.0
+        index.GetHeight.return_value = 3.33333325
+        self.assertEqual(check_line(sdk, line), "Rвт")
+        index.GetHeight.return_value = 2.22222209
+        self.assertEqual(check_line(sdk, line, index_height=5 * 4 / 9), "Rвт")
+        with self.assertRaises(ValueError):
+            check_line(sdk, line)
+        index.GetHeight.return_value = 5.0
+        with self.assertRaises(ValueError):
+            check_line(sdk, line)
+        index.GetHeight.return_value = 5 * 2 / 3
+        main.IsItalic.return_value = False
+        with self.assertRaises(ValueError):
+            check_line(sdk, line)
 
     def test_unit_sheets_render_without_dxf_files(self):
         builders = ("unit_stage", "unit_blisk", "sheet_three", "sheet_four")
