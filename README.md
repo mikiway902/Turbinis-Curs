@@ -6,7 +6,7 @@
 
 Курсовой проект · Python / Jupyter · Чертежи DXF · Расчётные ведомости CSV
 
-[Открыть основной расчёт](<General Calc/TVD_1CBK_2st_10000h-General-changes-wide2.ipynb>) · [Итоговые чертежи 1:1](General%20Calc/export/1TO1/) · [Расчётные ведомости](General%20Calc/export/vinogradov_main/) · [Техническое задание для повторной реализации](<General Calc/SPEC.md>) · [Литература](General%20Calc/docs/) · [Инструкция для ИИ](General%20Calc/docs/Literature-results/Literature/AGENTS.md)
+[Открыть основной расчёт](<General Calc/TVD_1CBK_2st_10000h-General-changes-wide2.ipynb>) · [Итоговые чертежи 1:1](General%20Calc/export/DXF/1TO1/) · [Расчётные ведомости](General%20Calc/export/CSV/) · [Техническое задание для повторной реализации](<General Calc/SPEC.md>) · [Литература](General%20Calc/docs/) · [Инструкция для ИИ](General%20Calc/docs/Literature-results/Literature/AGENTS.md)
 
 </div>
 
@@ -16,7 +16,7 @@
 
 Проект турбовального двигателя с одним центробежным компрессором и двухступенчатой турбиной. Основной ноутбук рассчитывает номинальную рабочую точку и обе ступени с законом $\alpha_1=\mathrm{const}$ за каждым сопловым аппаратом. Во всех четырёх венцах применены профили Виноградова. Для каждого рабочего колеса (РК) площадь сечения пера у втулки вдвое больше площади на периферии. Перо и диск образуют один блиск.
 
-[Результаты проверки и допущения](<General Calc/BLISK_REVIEW.md>) · [PDF для печати 1:1](General%20Calc/export/1TO1/course_drawings_1TO1.pdf) · [Четыре листа с увеличенными видами](General%20Calc/export/vinogradov_main/course_drawings.pdf) · [Площади РК1 и РК2](General%20Calc/export/vinogradov_main/rotor_taper.csv)
+[Результаты проверки и допущения](<General Calc/BLISK_REVIEW.md>) · [PDF для печати 1:1](General%20Calc/export/PDF/1TO1/course_drawings_1TO1.pdf) · [Четыре листа с увеличенными видами](General%20Calc/export/PDF/Основной/course_drawings.pdf) · [Площади РК1 и РК2](General%20Calc/export/CSV/rotor_taper.csv)
 
 | Параметр | Принятое значение |
 | :--- | :--- |
@@ -46,9 +46,9 @@
 
 ## Профили и чертёж второй ступени
 
-Спинка построена как параболическая огибающая касательных, корытце состоит из двух сопряжённых дуг окружностей. В основном расчёте для каждого из 20 сечений определяются горло, фактический шаг, площадь и максимальная толщина. По этим же контурам рассчитываются потери и напряжения. [Копия параметров построения](<General Calc/Виноградов/Параметры профилей.csv>) · [Площади всех сечений](General%20Calc/export/vinogradov_main/section_geometry.csv)
+Спинка построена как параболическая огибающая касательных, корытце состоит из двух сопряжённых дуг окружностей. В основном расчёте для каждого из 20 сечений определяются горло, фактический шаг, площадь и максимальная толщина. По этим же контурам рассчитываются потери и напряжения. [Копия параметров построения](<General Calc/Виноградов/Параметры профилей.csv>) · [Площади всех сечений](General%20Calc/export/CSV/section_geometry.csv)
 
-На [первом листе 1:1](General%20Calc/export/1TO1/01_stage2_A0.dxf), [увеличенных видах](General%20Calc/export/vinogradov_main/stage2_axial_A0.dxf) и [общем чертеже СА2 и РК2](<General Calc/export/1TO1/Детали/1to1RESULT Профилирование СА2 и РК2.dxf>) вспомогательные линии показаны у втулки на правом профиле СА2 и левом профиле РК2. Слой `VINOGRADOV_TANGENTS` содержит касательные к параболе спинки и двум дугам корытца. Слой `VINOGRADOV_NORMALS` показывает направления радиусов корытца в точках сопряжения. Оба слоя можно скрыть. На [цветном фрагменте](General%20Calc/export/1TO1/Листы/hub_guides.png) из DXF видны обе втулочные пары. Число касательных к спинке задаёт `SUCTION_TANGENT_COUNT` в разделе 1 ноутбука. По умолчанию их семь, включая две крайние. В развёртках [СА2](General%20Calc/export/1TO1/Детали/DXF/SA2_0.dxf) и [РК2](General%20Calc/export/1TO1/Детали/DXF/RK2_0.dxf) построения нанесены на первый профиль.
+На [первом листе 1:1](General%20Calc/export/DXF/1TO1/01_stage2_A0.dxf), [увеличенных видах](General%20Calc/export/DXF/Основной/stage2_axial_A0.dxf) и [общем чертеже СА2 и РК2](<General Calc/export/DXF/1TO1/Детали/1to1RESULT Профилирование СА2 и РК2.dxf>) вспомогательные линии показаны у втулки на правом профиле СА2 и левом профиле РК2. Слой `VINOGRADOV_TANGENTS` содержит касательные к параболе спинки и двум дугам корытца. Слой `VINOGRADOV_NORMALS` показывает направления радиусов корытца в точках сопряжения. Оба слоя можно скрыть. На [цветном фрагменте](General%20Calc/export/PNG/hub_guides.png) из DXF видны обе втулочные пары. Число касательных к спинке задаёт `SUCTION_TANGENT_COUNT` в разделе 1 ноутбука. По умолчанию их семь, включая две крайние. В развёртках [СА2](General%20Calc/export/DXF/1TO1/Детали/Сечения/SA2_0.dxf) и [РК2](General%20Calc/export/DXF/1TO1/Детали/Сечения/RK2_0.dxf) построения нанесены на первый профиль.
 
 ## Быстрый запуск
 
@@ -71,38 +71,38 @@ python -m jupyterlab "TVD_1CBK_2st_10000h-General-changes-wide2.ipynb"
 
 1. Выберите ядро **Python (Turbinis-Curs)**.
 2. Выполните **Kernel → Restart Kernel and Run All Cells**.
-3. Просмотрите таблицы проверок и расчётные ведомости в `General Calc/export/vinogradov_main/`.
+3. Просмотрите таблицы проверок и расчётные ведомости в `General Calc/export/CSV/`.
 
 Ноутбук перебирает три угла СА1 от 11 до 12° и шесть углов СА2 от 20 до 25°. Расход и четыре высоты РК определяются из баланса мощности и неразрывности. Для СА1 предпочтительна середина заданного интервала, для СА2 — наименьшая суммарная осевая ширина среди прошедших вариантов. Числа лопаток сохранены. Для каждой пары в `short_row_search.csv` указаны высоты и результат проверки. Итоговые потери рассчитываются по профилям Виноградова и записываются в `losses.csv`.
 
-Мощность 110 кВт относится к номинальному балансу цикла. Максимальное число Маха за СА1 равно 1,07. Упрощённая оценка потерь даёт коэффициенты скорости РК1 и РК2 соответственно на 0,20 и 0,16 выше значений по треугольникам. Минимальные расчётные запасы по нормальным напряжениям в перьях на базе 10 000 ч составляют 1,47 и 2,68 при требуемом 1,20. Это результат для укладки по центрам площадей и постоянной Ларсона — Миллера 20. [Радиальная проверка](General%20Calc/export/vinogradov_main/radial_checks.csv) · [Потери](General%20Calc/export/vinogradov_main/losses.csv) · [Прочность](General%20Calc/export/vinogradov_main/strength.csv)
+Мощность 110 кВт относится к номинальному балансу цикла. Максимальное число Маха за СА1 равно 1,07. Упрощённая оценка потерь даёт коэффициенты скорости РК1 и РК2 соответственно на 0,20 и 0,16 выше значений по треугольникам. Минимальные расчётные запасы по нормальным напряжениям в перьях на базе 10 000 ч составляют 1,47 и 2,68 при требуемом 1,20. Это результат для укладки по центрам площадей и постоянной Ларсона — Миллера 20. [Радиальная проверка](General%20Calc/export/CSV/radial_checks.csv) · [Потери](General%20Calc/export/CSV/losses.csv) · [Прочность](General%20Calc/export/CSV/strength.csv)
 
 ## Навигация по результатам
 
-[**Итоговые файлы 1:1**](General%20Calc/export/1TO1/) собраны отдельно. В корне папки лежат четыре DXF и [общий PDF](General%20Calc/export/1TO1/course_drawings_1TO1.pdf). [Отдельные элементы](General%20Calc/export/1TO1/Детали/) можно импортировать в КОМПАС в миллиметрах. Для печати используйте 100 % без подгонки. На листах 1–3 контрольный отрезок равен 100 мм, на листе 4 — 50 мм.
+В [папке экспорта](General%20Calc/export/) сначала выберите формат. В [DXF](General%20Calc/export/DXF/), [PDF](General%20Calc/export/PDF/) и [JPEG](General%20Calc/export/JPEG/) есть два комплекта. В `1TO1` все виды выполнены в натуральную величину, в `Основной` есть увеличенные виды. [Указатель файлов](General%20Calc/export/MD/README.md) содержит ссылки на чертежи, ведомости и данные для КОМПАС.
 
-[Расчётные ведомости и листы с увеличенными видами](General%20Calc/export/vinogradov_main/) остаются в основном экспорте.
+Для печати [четырёх листов 1:1](General%20Calc/export/PDF/1TO1/course_drawings_1TO1.pdf) укажите масштаб 100 % без подгонки. На листах 1–3 контрольный отрезок равен 100 мм, на листе 4 — 50 мм. [Отдельные элементы](General%20Calc/export/DXF/1TO1/Детали/) можно импортировать в КОМПАС в миллиметрах.
 
 | Результат | Файл / каталог |
 | :--- | :--- |
-| Чертёж второй ступени 1:1 | [1to1RESULT Профилирование СА2 и РК2.dxf](<General Calc/export/vinogradov_main/1to1RESULT Профилирование СА2 и РК2.dxf>) |
-| Проверка блисков | [Сечения XYZ](General%20Calc/export/vinogradov_main/blisk_sections/) · [Перья](General%20Calc/export/vinogradov_main/blisk_blades.csv) · [Диски](General%20Calc/export/vinogradov_main/disk_summary.csv) · [Эпюры](General%20Calc/export/vinogradov_main/disk_stresses.png) |
-| Проверки расчёта | [Контроль формул](General%20Calc/export/vinogradov_main/independent_checks.csv) · [Диапазоны](General%20Calc/export/vinogradov_main/book_ranges.csv) · [Проверка DXF](General%20Calc/export/vinogradov_main/cad_checks.csv) |
-| Лист 1, А0 | [DXF](General%20Calc/export/vinogradov_main/stage2_axial_A0.dxf) · [PDF](General%20Calc/export/vinogradov_main/stage2_axial_A0.pdf) |
-| Листы 2–4 в DXF | [Блиск РК2](General%20Calc/export/vinogradov_main/02_blisk_A1.dxf) · [Продольный разрез](General%20Calc/export/vinogradov_main/03_longitudinal_A0.dxf) · [Поперечные разрезы](General%20Calc/export/vinogradov_main/04_transverse_A0.dxf) |
-| Все 20 профилей в DXF | [DXF/](General%20Calc/export/vinogradov_main/DXF/) |
-| Отдельные DXF и координаты сечений СА2 и РК2 | [profiles/](General%20Calc/export/vinogradov_main/profiles/) |
-| Точки спинки, корытца и средней линии для КОМПАС-3D | [Точки профилей/](<General Calc/export/vinogradov_main/Точки профилей/>) |
-| Координаты трёх сечений РК2 для чертежа | [CSV](<General Calc/export/vinogradov_main/Координаты профиля РК2.csv>) · [Таблица КОМПАС](<General Calc/export/vinogradov_main/Координаты профиля РК2.tbl>) |
-| Меридиональный DXF, линии проточной части и точки кромок | [Проточная часть/](<General Calc/export/vinogradov_main/Проточная часть/>) |
-| Треугольники скоростей | [DXF с общим полюсом](General%20Calc/export/vinogradov_main/stage2_velocity_common_origin.dxf) · [координаты вершин](General%20Calc/export/vinogradov_main/triangles/) |
-| Оптимальный и фактический шаг | [`optimal_pitch.csv`](General%20Calc/export/vinogradov_main/optimal_pitch.csv) |
-| НОД чисел лопаток | [`blade_count_pairs.csv`](General%20Calc/export/vinogradov_main/blade_count_pairs.csv) |
-| Проверки профилей | [`profile_checks.csv`](General%20Calc/export/vinogradov_main/profile_checks.csv) |
+| Чертёж второй ступени 1:1 | [1to1RESULT Профилирование СА2 и РК2.dxf](<General Calc/export/DXF/Основной/1to1RESULT Профилирование СА2 и РК2.dxf>) |
+| Проверка блисков | [Сечения XYZ](General%20Calc/export/TXT/blisk_sections/) · [Перья](General%20Calc/export/CSV/blisk_blades.csv) · [Диски](General%20Calc/export/CSV/disk_summary.csv) · [Эпюры](General%20Calc/export/PNG/disk_stresses.png) |
+| Проверки расчёта | [Контроль формул](General%20Calc/export/CSV/independent_checks.csv) · [Диапазоны](General%20Calc/export/CSV/book_ranges.csv) · [Проверка DXF](General%20Calc/export/CSV/cad_checks.csv) |
+| Лист 1, А0 | [DXF](General%20Calc/export/DXF/Основной/stage2_axial_A0.dxf) · [PDF](General%20Calc/export/PDF/Основной/stage2_axial_A0.pdf) |
+| Листы 2–4 в DXF | [Блиск РК2](General%20Calc/export/DXF/Основной/02_blisk_A1.dxf) · [Продольный разрез](General%20Calc/export/DXF/Основной/03_longitudinal_A0.dxf) · [Поперечные разрезы](General%20Calc/export/DXF/Основной/04_transverse_A0.dxf) |
+| Все 20 профилей в DXF | [Сечения](General%20Calc/export/DXF/Основной/Сечения/) |
+| Отдельные DXF и координаты сечений СА2 и РК2 | [DXF](General%20Calc/export/DXF/Основной/profiles/) · [CSV](General%20Calc/export/CSV/profiles/) · [TXT](General%20Calc/export/TXT/profiles/) |
+| Точки спинки, корытца и средней линии для КОМПАС-3D | [Точки профилей/](<General Calc/export/TXT/Точки профилей/>) |
+| Координаты трёх сечений РК2 для чертежа | [CSV](<General Calc/export/CSV/Координаты профиля РК2.csv>) · [Таблица КОМПАС](<General Calc/export/TBL/Координаты профиля РК2.tbl>) |
+| Меридиональный DXF, линии проточной части и точки кромок | [DXF](<General Calc/export/DXF/Основной/Проточная часть/meridional_2d.dxf>) · [Линии и кромки в TXT](<General Calc/export/TXT/Проточная часть/>) |
+| Треугольники скоростей | [DXF с общим полюсом](General%20Calc/export/DXF/Основной/stage2_velocity_common_origin.dxf) · [CSV](General%20Calc/export/CSV/triangles/) · [TXT](General%20Calc/export/TXT/triangles/) |
+| Оптимальный и фактический шаг | [`optimal_pitch.csv`](General%20Calc/export/CSV/optimal_pitch.csv) |
+| НОД чисел лопаток | [`blade_count_pairs.csv`](General%20Calc/export/CSV/blade_count_pairs.csv) |
+| Проверки профилей | [`profile_checks.csv`](General%20Calc/export/CSV/profile_checks.csv) |
 
-В ведомости [балансов](General%20Calc/export/vinogradov_main/balances.csv) приведены невязки и допуски. Для обоих рабочих колёс доступны [напряжения и запасы](General%20Calc/export/vinogradov_main/strength.csv) и [сравнение материалов](General%20Calc/export/vinogradov_main/resource_material_comparison.csv). Отдельно рассчитан [срез призонного болта](General%20Calc/export/vinogradov_main/bolt_shear.csv).
+В ведомости [балансов](General%20Calc/export/CSV/balances.csv) приведены невязки и допуски. Для обоих рабочих колёс доступны [напряжения и запасы](General%20Calc/export/CSV/strength.csv) и [сравнение материалов](General%20Calc/export/CSV/resource_material_comparison.csv). Отдельно рассчитан [срез призонного болта](General%20Calc/export/CSV/bolt_shear.csv).
 
-Предыдущий расчёт, варианты Wang, Виноградова и Сергея, исходные чертежи КОМПАС и старые выгрузки собраны [в архиве](<OLD/3 attempt/README.md>).
+Рабочие чертежи и модель КОМПАС пользователь ведёт вручную в [General Calc/blueprints/](<General Calc/blueprints/>). При обновлении проекта папка и все её файлы должны оставаться на месте. Предыдущий расчёт, варианты Wang, Виноградова и Сергея, копия исходников КОМПАС и старые выгрузки сохранены [в архиве](<OLD/3 attempt/README.md>).
 
 ## Структура репозитория
 
@@ -112,18 +112,25 @@ Turbinis-Curs/
 ├── General Calc/                         # актуальный расчёт
 │   ├── TVD_1CBK_2st_10000h-General-changes-wide2.ipynb   # основной расчёт
 │   ├── Виноградов/                       # параметры профилей и построение
+│   ├── blueprints/                       # ручные чертежи и модель КОМПАС
 │   ├── docs/                             # справочная литература
 │   ├── BLISK_REVIEW.md                   # проверка и ограничения
 │   └── export/
-│       ├── 1TO1/                         # итоговые чертежи 1:1
-│       └── vinogradov_main/              # ведомости и увеличенные виды
+│       ├── CSV/                          # расчётные ведомости и проверки
+│       ├── DXF/                          # 1TO1 и Основной
+│       ├── JPEG/                         # превью листов обоих комплектов
+│       ├── MD/                           # указатель файлов
+│       ├── PDF/                          # 1TO1 и Основной
+│       ├── PNG/                          # профили и эпюры
+│       ├── TBL/                          # таблица РК2 для КОМПАС
+│       └── TXT/                          # координаты и идентификаторы
 └── OLD/                                  # предыдущие реализации
     ├── 1 attempt/
     ├── 2 attempt/
     └── 3 attempt/                        # предыдущие варианты General Calc
 ```
 
-В основной ноутбук включены построитель Виноградова, данные `PROFILE_INPUTS` и скрипт экспорта таблицы. Запуск из пустой папки создаёт `export/vinogradov_main/`. Для создания и повторного чтения файла `.tbl` нужен SDK КОМПАС. Координаты в CSV формируются и без него.
+В основной ноутбук включены построитель Виноградова, данные `PROFILE_INPUTS` и скрипт экспорта таблицы. Запуск из пустой папки создаёт `export/` с подпапками по форматам. Для создания и повторного чтения файла `.tbl` нужен SDK КОМПАС. Координаты в CSV формируются и без него.
 
 ## Методика и границы применимости
 
