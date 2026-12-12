@@ -3,7 +3,7 @@
 import numpy as np
 from scipy.optimize import least_squares
 
-from ..profiles import _book_inside, _book_max_inscribed_circle, _book_point_distance
+from ..geometry.profiles import _book_inside, _book_max_inscribed_circle, _book_point_distance
 from .assembly import sheet_four, sheet_three
 from .blisk import disk_cut, face_view
 from .model import DrawingData

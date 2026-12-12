@@ -5,8 +5,8 @@ import math
 import numpy as np
 import pandas as pd
 
-from .config import ROTOR_AREA_RATIO
-from .gas import Bad, require_match
+from ..config import ROTOR_AREA_RATIO
+from ..thermo.gas import Bad, require_match
 from .profiles import (
     RELATIVE_PITCH_TYPICAL,
     _book_max_inscribed_circle,
@@ -16,7 +16,7 @@ from .profiles import (
     independent_profile_shape,
     ukr_section_properties,
 )
-from .reference import BLADE_COUNTS, BLADE_SECTIONS, STAGE_RINGS
+from ..reference import BLADE_COUNTS, BLADE_SECTIONS, STAGE_RINGS
 
 
 def section_profile(spec, parameters, pitch, *, search=False):

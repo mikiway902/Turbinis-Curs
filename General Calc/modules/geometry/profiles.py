@@ -6,7 +6,7 @@ import math
 import numpy as np
 from scipy.optimize import brentq
 
-from .config import BOOK_DEFAULTS
+from ..config import BOOK_DEFAULTS
 
 
 def ukr_section_properties(polygon):

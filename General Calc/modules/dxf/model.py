@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from ..config import DiskGeometry
-from ..exports import ExportPaths
+from ..output.exports import ExportPaths
 
 
 @dataclass(frozen=True)

@@ -9,7 +9,7 @@ if project not in sys.path:
     sys.path.insert(0, project)
 
 from modules.config import SUCTION_TANGENT_COUNT
-from modules.curves import CircularArc
+from modules.geometry.curves import CircularArc
 from modules.dxf.construction import draw_analytic_profile as draw_profile
 from modules.dxf.construction import (
     export_dxf,
@@ -24,7 +24,7 @@ from modules.dxf.guides import (
     pressure_normals,
     tangent_segments,
 )
-from modules.vinogradov import (
+from modules.geometry.vinogradov import (
     ProfileSpec,
     Section,
     SectionProfile,
@@ -36,7 +36,7 @@ from modules.vinogradov import (
     roots_on_grid,
     signed_integral,
 )
-from modules.vinogradov import analytic_walls as walls
+from modules.geometry.vinogradov import analytic_walls as walls
 
 __all__ = [
     "NORMALS",

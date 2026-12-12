@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from .gas import Bad
-from .profiles import cascade_inputs
+from ..geometry.profiles import cascade_inputs
 
 LOSS_MODEL = {
     "source": "РПЗ, п.4.5–4.6; Михальцев–Моляков, ч.2, 2008, с.8–14, формулы (8),(13)",

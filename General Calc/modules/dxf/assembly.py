@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from ..profiles import ukr_section_properties
+from ..geometry.profiles import ukr_section_properties
 from .blisk import disk_cut
 from .model import DrawingData
 from .profiles import profile_metal_edges

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..gas import integral, isentropic_T
+from ..thermo.gas import integral, isentropic_T
 from .profiles import (
     CAD_SECTIONS,
     CAD_VENETS,

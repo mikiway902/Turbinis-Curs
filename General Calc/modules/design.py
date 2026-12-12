@@ -5,12 +5,12 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .cascade import profile_quality_reports
+from .geometry.cascade import profile_quality_reports
 from .config import ROTOR_AREA_RATIO, SearchSettings
-from .gas import Bad
-from .losses import drawing_schedule
+from .thermo.gas import Bad
+from .thermo.losses import drawing_schedule
 from .selection import measure_vinogradov_section, search_angle_pairs, stack_rotors, vinogradov_inputs
-from .vinogradov import main_sections
+from .geometry.vinogradov import main_sections
 
 
 @dataclass(frozen=True)

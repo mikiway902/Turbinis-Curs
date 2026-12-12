@@ -3,9 +3,9 @@
 import numpy as np
 import pandas as pd
 
-from .dxf.profiles import CAD_SECTIONS, edge_chord, profile_metal_edges
-from .gas import Bad
-from .materials import (
+from ..dxf.profiles import CAD_SECTIONS, edge_chord, profile_metal_edges
+from ..thermo.gas import Bad
+from ..mechanics.materials import (
     IN738C_REQUIREMENTS,
     IN738C_RUPTURE_DATA,
     LEGACY_LM_POINTS,
@@ -19,8 +19,8 @@ from .materials import (
     ZHS6U_URL,
     zhs6u_lm_points,
 )
-from .profiles import cascade_inputs
-from .strength import (
+from ..geometry.profiles import cascade_inputs
+from ..mechanics.strength import (
     candidate_strength,
     lm_parameter,
     lm_sigma,

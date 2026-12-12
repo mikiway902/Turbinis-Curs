@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from ..config import SUCTION_TANGENT_COUNT
-from ..exports import ExportPaths
+from ..output.exports import ExportPaths
 from .check_unit import check_unit_set
 from .model import DrawingData
 from .render import render_hub_guides, render_profile_circles
@@ -89,7 +89,7 @@ def export_unit_set(model: DrawingData, cad_checks, blisk_id):
 
 На первом листе и в парных построениях вспомогательные линии у втулки показаны на правом профиле СА2 и левом профиле РК2. На слое `VINOGRADOV_TANGENTS` показаны касательные к спинке и обеим дугам корытца. На первом листе обоих комплектов сохранены оси каналов. Короткие нормали к дугам корытца на слое `VINOGRADOV_NORMALS` есть только в отдельных построениях. В [цветном фрагменте](../PNG/hub_guides.png) из общего DXF видно построение каждой спинки по {SUCTION_TANGENT_COUNT} касательным. Число касательных задаётся в [modules/config.py](../../modules/config.py) параметром `SUCTION_TANGENT_COUNT`. Для импорта чистых контуров используйте [профили](../DXF/1TO1/Детали/profiles/).
 
-JPEG предназначены для просмотра. Для измерений используйте DXF. Координаты сечений пера РК2 даны на листе 2. Корпус и стык показаны условно, как в [основном комплекте](../PDF/Основной/course_drawings.pdf). [Расчёт и ограничения](../../BLISK_REVIEW.md).
+JPEG предназначены для просмотра. Для измерений используйте DXF. Координаты сечений пера РК2 даны на листе 2. Корпус и стык показаны условно, как в [основном комплекте](../PDF/Основной/course_drawings.pdf). [Расчёт и ограничения](../../docs/project/BLISK_REVIEW.md).
 
 Идентификатор блисков `{blisk_id}`.
 """,

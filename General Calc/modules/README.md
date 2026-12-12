@@ -1,32 +1,30 @@
 # Модули расчёта турбины
 
-В [ноутбуке](../TVD_1CBK_2st_10000h-General-changes-wide2.ipynb) задаются условия, выбирается вариант и выводятся результаты. Держите папку `modules` рядом с ним. После изменения Python-файлов перезапустите ядро и выполните все ячейки, чтобы не использовать ранее импортированный код. [Установка и запуск](../../docs/calculation.md#быстрый-запуск).
+В [ноутбуке](../TVD_1CBK_2st_10000h-General-changes-wide2.ipynb) задаются условия, выбирается вариант и выводятся результаты. Для запуска из папки расчёта или корня репозитория нужны соседние папки `modules` и `Виноградов`. После изменения Python-файлов перезапустите ядро и выполните все ячейки, чтобы не использовать ранее импортированный код. [Установка и запуск](../../README.md#запуск).
 
 ## Где что менять
 
 | Задача | Код |
 |---|---|
 | Исходные параметры | §1 ноутбука, [config.py](config.py) и [reference.py](reference.py) для исходной геометрии сравнения |
-| Сборка основного варианта | [design.py](design.py), [selection.py](selection.py), [cycle.py](cycle.py) и [gas.py](gas.py) |
-| Построение решёток | [curves.py](curves.py), [vinogradov.py](vinogradov.py), [profiles.py](profiles.py), [cascade.py](cascade.py) |
-| Потери, материалы, перо и диск | [losses.py](losses.py), [materials.py](materials.py), [strength.py](strength.py), [disks.py](disks.py) |
-| Ведомости, графики и независимая проверка | [reports.py](reports.py), [tables.py](tables.py), [exports.py](exports.py), [plots.py](plots.py), [checks.py](checks.py) |
+| Сборка основного варианта | [design.py](design.py), [selection.py](selection.py), [cycle.py](thermo/cycle.py) и [gas.py](thermo/gas.py) |
+| Построение решёток | [curves.py](geometry/curves.py), [vinogradov.py](geometry/vinogradov.py), [profiles.py](geometry/profiles.py), [cascade.py](geometry/cascade.py) |
+| Потери, материалы, перо и диск | [losses.py](thermo/losses.py), [materials.py](mechanics/materials.py), [strength.py](mechanics/strength.py), [disks.py](mechanics/disks.py) |
+| Ведомости, графики и независимая проверка | [reports.py](output/reports.py), [tables.py](output/tables.py), [exports.py](output/exports.py), [plots.py](output/plots.py), [checks.py](checks.py) |
 | Профили, точки и листы DXF | [Геометрия](dxf/profiles.py), [координаты](dxf/coordinates.py), [лист А0](dxf/stage.py), [листы 1:1](dxf/unit.py) и [публикация комплекта](dxf/package.py) |
 | Листы блиска и разрезов | [Общие данные](dxf/model.py), [блиск](dxf/blisk.py), [разрезы](dxf/assembly.py) |
 | Чтение и измерение DXF | [Основные листы](dxf/checks.py) и [комплект 1:1](dxf/check_unit.py) |
 | КОМПАС-3D | [Лист А1](kompas/blades.py), [таблица](kompas/table.py), [сеанс SDK](kompas/runtime.py), [запуск из Python](kompas/runner.py) |
 
-В §1 ноутбука хранятся параметры 20 сечений `PROFILE_INPUTS`. Файл [Параметры профилей.csv](../Виноградов/Параметры%20профилей.csv) служит отдельной копией. Для программного вызова основного расчёта можно использовать те же данные и настройки из §1.
+В §1 ноутбука `PROFILE_INPUTS` задаёт путь к [таблице 20 сечений](<../Виноградов/Параметры профилей.csv>). Чтобы рассчитать другой набор параметров, укажите другой файл. После выполнения §1 можно вызвать расчёт из Python.
 
 ```python
-from io import StringIO
-
 import pandas as pd
 
 from modules.design import calculate_design
-from modules.tables import rk2_coordinates
+from modules.output.tables import rk2_coordinates
 
-parameters = pd.read_csv(StringIO(PROFILE_INPUTS)).set_index(["Венец", "Сечение"], verify_integrity=True)
+parameters = pd.read_csv(PROFILE_INPUTS, encoding="utf-8-sig").set_index(["Венец", "Сечение"], verify_integrity=True)
 result = calculate_design(search_settings, parameters, DESIGN_BLADE_COUNTS)
 coordinates = rk2_coordinates(result.profiles)
 ```

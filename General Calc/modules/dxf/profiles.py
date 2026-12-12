@@ -3,7 +3,7 @@
 import numpy as np
 from scipy.optimize import brentq
 
-from ..profiles import _book_point_distance
+from ..geometry.profiles import _book_point_distance
 from .guides import add_construction_layers, draw_construction
 
 CAD_SECTIONS = ((0, "root", "Корень"), (2, "middle", "Среднее сечение"), (4, "tip", "Периферия"))

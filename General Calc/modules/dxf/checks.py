@@ -8,7 +8,7 @@ import pandas as pd
 from ezdxf import bbox
 from pypdf import PdfReader, PdfWriter
 
-from ..profiles import ukr_section_properties
+from ..geometry.profiles import ukr_section_properties
 from .construction import ROW_TAGS
 from .guides import NORMALS, TANGENTS, pressure_normals, tangent_segments
 from .model import DrawingData

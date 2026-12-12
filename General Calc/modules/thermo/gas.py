@@ -8,7 +8,7 @@ import pandas as pd
 from scipy.integrate import cumulative_trapezoid
 from scipy.optimize import brentq
 
-from .config import DEFAULT_CONFIG
+from ..config import DEFAULT_CONFIG
 
 
 @lru_cache(maxsize=4096)

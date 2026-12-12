@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .disks import disk_shape
+from ..mechanics.disks import disk_shape
 
 
 class ExportPaths:

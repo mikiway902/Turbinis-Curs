@@ -11,10 +11,10 @@ import numpy as np
 import pandas as pd
 
 from modules.dxf.profiles import blade_sheet_coordinates, profile_metal_edges
-from modules.exports import ExportPaths
-from modules.gas import h, inv_h
+from modules.output.exports import ExportPaths
+from modules.thermo.gas import h, inv_h
 from modules.kompas.blades import blade_counts, profile_labels
-from modules.tables import sample_wall_for_table, write_coordinates
+from modules.output.tables import sample_wall_for_table, write_coordinates
 
 
 class CalculationTests(unittest.TestCase):

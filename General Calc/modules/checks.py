@@ -4,9 +4,9 @@ import numpy as np
 import pandas as pd
 from scipy.integrate import quad
 
-from .disks import alloy, disk_passes
-from .gas import cp_true
-from .profiles import ukr_section_properties
+from .mechanics.disks import alloy, disk_passes
+from .thermo.gas import cp_true
+from .geometry.profiles import ukr_section_properties
 
 
 def independent_checks(

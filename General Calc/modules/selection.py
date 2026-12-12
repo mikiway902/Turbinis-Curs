@@ -9,12 +9,12 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import least_squares
 
-from .cascade import fixed_profiles, profile_quality_reports, section_profile
+from .geometry.cascade import fixed_profiles, profile_quality_reports, section_profile
 from .config import SearchSettings
-from .cycle import channel_station_balances, cycle_at_flow, fixed_channel
-from .gas import Bad, balances, nozzle, radial_stage, require_match, upstream
-from .losses import cascade_loss_review
-from .profiles import (
+from .thermo.cycle import channel_station_balances, cycle_at_flow, fixed_channel
+from .thermo.gas import Bad, balances, nozzle, radial_stage, require_match, upstream
+from .thermo.losses import cascade_loss_review
+from .geometry.profiles import (
     _book_max_inscribed_circle,
     cascade_inputs,
     channel_geometry,
@@ -31,7 +31,7 @@ from .reference import (
     ROTOR_AXIAL_ASPECT_GRID,
     STATOR_SPEED_COEFFICIENT_GRID,
 )
-from .vinogradov import analytic_walls
+from .geometry.vinogradov import analytic_walls
 
 
 # Для каждой пробы из непрерывности определяются четыре высоты, ещё два

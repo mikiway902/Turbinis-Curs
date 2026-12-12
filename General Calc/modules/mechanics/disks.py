@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.interpolate import PchipInterpolator
 
-from .profiles import ukr_section_properties
+from ..geometry.profiles import ukr_section_properties
 from .strength import (
     _candidate_lm_rows,
     candidate_temperature_bound,

@@ -3,8 +3,8 @@
 import numpy as np
 import pandas as pd
 
-from .dxf.profiles import CAD_SECTIONS, split_profile
-from .profiles import _book_max_inscribed_circle
+from ..dxf.profiles import CAD_SECTIONS, split_profile
+from ..geometry.profiles import _book_max_inscribed_circle
 
 
 def sample_wall_for_table(points, count=10):

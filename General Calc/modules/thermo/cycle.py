@@ -20,7 +20,7 @@ from .gas import (
     stage_at_diameters,
     upstream,
 )
-from .reference import BLADE_COUNTS, CHANNEL_NODES, STAGE_RINGS
+from ..reference import BLADE_COUNTS, CHANNEL_NODES, STAGE_RINGS
 
 
 def fixed_stage(T0, p0, p2, G, n, a1, kappa, alpha, cfg, index, *, axial_exit=False, diameters=None):

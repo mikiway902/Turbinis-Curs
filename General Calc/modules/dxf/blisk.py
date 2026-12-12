@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from ..disks import disk_shape
-from ..profiles import _book_max_inscribed_circle
+from ..mechanics.disks import disk_shape
+from ..geometry.profiles import _book_max_inscribed_circle
 from .model import DrawingData
 from .profiles import (
     draw_blade_splines,

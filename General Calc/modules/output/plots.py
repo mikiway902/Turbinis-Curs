@@ -5,8 +5,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.patches import Arc, Polygon
 
-from .materials import ZHS6U_RUPTURE_DATA
-from .strength import lm_sigma
+from ..mechanics.materials import ZHS6U_RUPTURE_DATA
+from ..mechanics.strength import lm_sigma
 
 _UKR_TEAL = "#008f91"
 _UKR_BLUE = "#259fc1"

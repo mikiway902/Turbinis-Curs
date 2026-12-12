@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 from scipy.optimize import brentq
 
-from .config import ROTOR_AREA_RATIO
+from ..config import ROTOR_AREA_RATIO
 from .curves import (
     BezierCurve,
     CircularArc,

@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from ..profiles import ukr_section_properties
+from ..geometry.profiles import ukr_section_properties
 from .guides import add_construction_layers, draw_construction
 from .profiles import (
     draw_camber,

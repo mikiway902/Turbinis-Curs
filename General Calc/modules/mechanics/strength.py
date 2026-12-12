@@ -7,8 +7,8 @@ import pandas as pd
 from scipy.integrate import cumulative_trapezoid
 from scipy.interpolate import PchipInterpolator
 
-from .gas import h, inv_h, sound
-from .profiles import ukr_section_properties
+from ..thermo.gas import h, inv_h, sound
+from ..geometry.profiles import ukr_section_properties
 
 
 def mechanical_trapezoid_sections(r, profiles, density_kg_m3):
