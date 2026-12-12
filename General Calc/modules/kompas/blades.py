@@ -236,6 +236,9 @@ ROWS = ("СА2", "РК2")
 PROFILE_Y = (514.0, 368.634)
 SECTION_Y = (569.0, 438.634)
 TITLE_Y = (578.208, 447.687)
+# Общая горизонталь габаритных середин каналов на листе А1, мм по образцу КОМПАС.
+CHANNEL_CENTER_Y = 229.741
+CHANNEL_ARCS = 8
 
 
 def read_csv(path):
@@ -395,23 +398,28 @@ def draw_profiles(a, source):
 
 
 def draw_channel(a, source, col, cx):
-    # Совмещённые половины приведённых каналов под каждой колонкой.
+    """Центрируем габариты СА и РК независимо, сохраняя геометрию каждого канала."""
     (axis,) = source.group("LINE", "AXIS", 1, col, 3)
-    origin = np.asarray((axis.dxf.start + axis.dxf.end) * 0.5)[:2]
+    arcs = source.group("ARC", "CIRCLES", 2 * CHANNEL_ARCS, col, 3)
+    outlines = source.group("LWPOLYLINE", "CHORD", 2, col, 3)
+    center = np.array([cx, CHANNEL_CENTER_Y])
+    half_height = 0.0
+    # В DXF сначала идут дуги СА, затем РК. У обеих огибающих тот же порядок.
+    for i, outline in enumerate(outlines):
+        half = arcs[i * CHANNEL_ARCS : (i + 1) * CHANNEL_ARCS]
+        low = min(arc.dxf.center.y - arc.dxf.radius for arc in half)
+        high = max(arc.dxf.center.y + arc.dxf.radius for arc in half)
+        half_height = max(half_height, (high - low) * a.scale / 2)
+        origin = np.array([axis.dxf.start.x, (low + high) / 2])
+        for arc in half:
+            point = (np.asarray(arc.dxf.center)[:2] - origin) * a.scale + center
+            a.arc(point, arc.dxf.radius * a.scale, arc.dxf.start_angle, arc.dxf.end_angle)
+        a.poly((np.asarray(outline.get_points("xy")) - origin) * a.scale + center, 2)
 
-    def paper(xy):
-        return (np.asarray(xy)[..., :2] - origin) * a.scale + [cx, 232]
-
-    arcs = source.group("ARC", "CIRCLES", 16, col, 3)
-    for arc in arcs:
-        a.arc(paper(arc.dxf.center), arc.dxf.radius * a.scale, arc.dxf.start_angle, arc.dxf.end_angle)
-    for poly in source.group("LWPOLYLINE", "CHORD", 2, col, 3):
-        a.poly(paper(poly.get_points("xy")), 2)
-    low = min(e.dxf.center.y - e.dxf.radius for e in arcs)
-    high = max(e.dxf.center.y + e.dxf.radius for e in arcs)
-    a.line(paper([origin[0], low]) - [0, 3], paper([origin[0], high]) + [0, 3], 3)
+    extension = np.array([0, half_height + 3])
+    a.line(center - extension, center + extension, 3)
     for sign, label in [(-1, "СА"), (1, "РК")]:
-        a.text((cx + sign * 50, 231), label, size=3.5, italic=False)
+        a.text((cx + sign * 35, 231), label, size=3.5, italic=False)
 
 
 def draw_vectors(b, source):
@@ -436,7 +444,12 @@ def draw_vectors(b, source):
                     side = 1
                     f = 0.68
                 else:
-                    dx = {"u1": -91, "W1": (-30, -16, -5.5)[col], "C2": -1.5, "u2": 54}[sym + str(k)]
+                    dx = {
+                        "u1": -91,
+                        "W1": (-30, -16, -5.5)[col],
+                        "C2": (-1.5, -9.013, -1.5)[col],
+                        "u2": 54,
+                    }[sym + str(k)]
                     shelf = np.array([o[0] + dx, 64.0])
                     side = 1 if dx > 0 or sym == "C" else -1
                     f = {"C": 0.74, "W": 0.72, "u": 0.5}[sym]
@@ -458,6 +471,34 @@ def draw_vectors(b, source):
             else:
                 b.angle(o, -alpha, 0, 17, o + [9, -37], 1, "α", "2." + suffix, False)
                 b.angle(o, -beta, 0, 36, o + [49, -3], 1, "β", "2." + suffix, False)
+
+
+def verify_channels(g, source, scale):
+    """Проверяем центровку и перенос каждой огибающей по сохранённому листу."""
+    arcs = g.GetArcs()
+    polylines = g.GetPolyLines2D()
+    for col, cx in enumerate(CENTERS):
+        originals = source.group("ARC", "CIRCLES", 2 * CHANNEL_ARCS, col, 3)
+        outlines = source.group("LWPOLYLINE", "CHORD", 2, col, 3)
+        for side, outline in enumerate(outlines):
+            start = (2 * col + side) * CHANNEL_ARCS
+            half = [arcs.GetArc(start + i) for i in range(CHANNEL_ARCS)]
+            low = min(arc.GetYc() - arc.GetRadius() for arc in half)
+            high = max(arc.GetYc() + arc.GetRadius() for arc in half)
+            near((low + high) * scale / 2, CHANNEL_CENTER_Y)
+            original = originals[side * CHANNEL_ARCS : (side + 1) * CHANNEL_ARCS]
+            near([arc.GetRadius() for arc in half], [arc.dxf.radius for arc in original])
+            near([arc.GetXc() * scale for arc in half], np.full(CHANNEL_ARCS, cx))
+            # Две первые полилинии каждой колонки — оси каналов между профилями.
+            saved = polylines.GetPolyLine2D(4 * col + 2 + side)
+            points = np.reshape(saved.GetPoints(), (-1, 2))
+            anchor = np.array([half[0].GetXc(), half[0].GetYc()])
+            reference = np.asarray(original[0].dxf.center)[:2]
+            near(points - anchor, np.asarray(outline.get_points("xy")) - reference)
+            near(
+                [arc.GetYc() - anchor[1] for arc in half],
+                [arc.dxf.center.y - reference[1] for arc in original],
+            )
 
 
 def verify(app, path, source, sdk):
@@ -489,6 +530,7 @@ def verify(app, path, source, sdk):
         if [q.GetCount() for q in counts] != [66, 48, 12, 14, 21, 36]:
             raise ValueError("Изменился состав профилей, каналов или треугольников скоростей")
 
+        verify_channels(g, source, profiles.GetScale())
         annotations = []
         texts = g.GetDrawingTexts()
         for i in range(texts.GetCount()):

@@ -6,14 +6,16 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import Mock
 
+import ezdxf
 import numpy as np
 import pandas as pd
 
 from modules.dxf.profiles import blade_sheet_coordinates, profile_metal_edges
 from modules.output.exports import ExportPaths
 from modules.thermo.gas import h, inv_h
-from modules.kompas.blades import blade_counts, profile_labels
+from modules.kompas.blades import CHANNEL_CENTER_Y, blade_counts, draw_channel, profile_labels
 from modules.output.tables import sample_wall_for_table, write_coordinates
 
 
@@ -66,6 +68,33 @@ class DrawingTests(unittest.TestCase):
         self.rows[0]["Z"] = "33"
         with self.assertRaises(ValueError):
             blade_counts(self.rows)
+
+    def test_reduced_channels_share_midheight(self):
+        # У половин разные высоты и радиусы. Совмещение первых центров здесь даёт ошибку.
+        space = ezdxf.new().modelspace()
+        arcs, outlines = [], []
+        for side, top, radius in ((-1, 21, 2.0), (1, 18, 3.0)):
+            angle = -90 * side
+            for k in range(8):
+                arcs.append(space.add_arc((9, top - k), radius - k / 10, angle, angle + 180))
+            outlines.append(space.add_lwpolyline([(9 + side * radius, top), (9 + side, top - 7)]))
+        axis = space.add_line((9, 0), (9, 30))
+        source = Mock()
+        source.group.side_effect = [[axis], arcs, outlines]
+        sheet = Mock(scale=5.0)
+        draw_channel(sheet, source, 0, 172.0)
+        self.assertEqual(sheet.arc.call_count, 16)
+        for i, outline in enumerate(outlines):
+            half = sheet.arc.call_args_list[8 * i : 8 * (i + 1)]
+            low = min(call.args[0][1] - call.args[1] for call in half)
+            high = max(call.args[0][1] + call.args[1] for call in half)
+            self.assertAlmostEqual((high + low) / 2, CHANNEL_CENTER_Y)
+            self.assertAlmostEqual(half[0].args[0][1] - half[-1].args[0][1], 7 * sheet.scale)
+            relative = np.asarray(outline.get_points("xy")) - np.asarray(arcs[8 * i].dxf.center)[:2]
+            placed = sheet.poly.call_args_list[i].args[0] - half[0].args[0]
+            np.testing.assert_allclose(placed, relative * sheet.scale)
+        start, end, _ = sheet.line.call_args.args
+        np.testing.assert_allclose((start + end) / 2, [172.0, CHANNEL_CENTER_Y])
 
     def test_table_and_output_layout(self):
         wall = np.column_stack((np.linspace(0, 20, 200), np.zeros(200)))
