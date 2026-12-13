@@ -2,13 +2,27 @@
 
 Курсовой проект · Газовая динамика, профилирование и прочность · Python и Jupyter
 
-**[Открыть расчёт](<General Calc/TVD_1CBK_2st_10000h-General-changes-wide2.ipynb>)** · **[Четыре листа в PDF](<General Calc/export/PDF/Основной/course_drawings.pdf>)** · [Чертежи 1:1](<General Calc/export/PDF/1TO1/course_drawings_1TO1.pdf>) · [Запуск](#запуск) · [Документация](<General Calc/docs/README.md>) · [Модули Python](<General Calc/modules/README.md>)
+**[Открыть расчёт](<General Calc/TVD_1CBK_2st_10000h-General-changes-wide2.ipynb>)** · **[Чертежи КОМПАС-3D](#чертежи-компас-3d)** · [Четыре расчётных листа в PDF](<General Calc/export/PDF/Основной/course_drawings.pdf>) · [Чертежи 1:1](<General Calc/export/PDF/1TO1/course_drawings_1TO1.pdf>) · [Запуск](#запуск) · [Документация](<General Calc/docs/README.md>) · [Модули Python](<General Calc/modules/README.md>)
 
 Для двигателя с центробежным компрессором рассчитаны две ступени турбины. В каждой ступени рабочие лопатки и диск образуют единую деталь — блиск. Для обоих колёс задано отношение площадей сечений пера у втулки и на периферии **2:1**.
 
+## Чертежи КОМПАС-3D
+
+**Лопатки второй ступени, А1** · [Лопатки.cdw](<General Calc/export/CDW/Лопатки.cdw>)
+
 [![Лист «Лопатки» А1. Профили СА2 и РК2, приведённые каналы и треугольники скоростей](<General Calc/export/PNG/blades_A1.png>)](<General Calc/export/PNG/blades_A1.png>)
 
+**Блиск РК2, А1** · [Блиск.cdw](<General Calc/export/CDW/Блиск.cdw>) · [Блиск.pdf](<General Calc/export/PDF/Основной/Блиск.pdf>)
+
 [![Лист «Блиск РК2» А1. Осевое сечение, вид спереди, выносные элементы ступицы и обода, три сечения пера со средними линиями](<General Calc/export/PNG/blisk_A1.png>)](<General Calc/export/PNG/blisk_A1.png>)
+
+**Продольный разрез турбины, А0** · [Продольник.cdw](<General Calc/blueprints/Продольник.cdw>)
+
+[![Продольный разрез турбины с выносными элементами А–Ж и сечением К–К](<General Calc/export/PNG/longitudinal_A0.png>)](<General Calc/export/PNG/longitudinal_A0.png>)
+
+**Поперечный разрез турбины, А1** · [Поперечник.cdw](<General Calc/blueprints/Поперечник.cdw>)
+
+[![Поперечный разрез турбины с опорными стойками, подшипником и лопаточным венцом](<General Calc/export/PNG/transverse_A1.png>)](<General Calc/export/PNG/transverse_A1.png>)
 
 ## Номинальный режим
 
