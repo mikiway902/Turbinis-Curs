@@ -9,6 +9,7 @@ def _run(module, *args, timeout):
     result = subprocess.run(
         [sys.executable, "-m", "modules.kompas." + module, *args, "--if-available"],
         cwd=Path(__file__).resolve().parents[2],
+        check=False,
         text=True,
         capture_output=True,
         timeout=timeout,
@@ -31,3 +32,8 @@ def export_table(csv_path, target):
 def export_blades(root):
     """Проверяет и публикует лист А1 из ранее созданных CSV и DXF."""
     return _run("blades", "--export", Path(root).resolve(), timeout=180)
+
+
+def export_blisk(root):
+    """Собирает лист А1 по модели РК2 и продольнику с проверкой по DXF проточной части."""
+    return _run("blisk", "--export", Path(root).resolve(), timeout=180)

@@ -1,0 +1,154 @@
+"""Проверки геометрии модельного листа без запуска КОМПАС."""
+
+import unittest
+from math import sqrt
+from types import SimpleNamespace
+
+import numpy as np
+from shapely import Polygon
+
+from modules.kompas.blisk import LONGITUDINAL, MODEL, export_sheet, requirement_lines
+from modules.kompas.blisk_axial import axial_section, drawing_sections
+from modules.kompas.blisk_model import (
+    Arc,
+    Section,
+    Wall,
+    check_tips,
+    document,
+    read_wheel,
+)
+
+
+class BliskDrawingTests(unittest.TestCase):
+    def test_requirements_keep_indents_and_follow_wheel(self):
+        wheel = SimpleNamespace(blades=59, holes=range(8), pitch=42.5)
+        rows = requirement_lines(wheel)
+        self.assertEqual(len(rows), 13)
+        self.assertEqual([s[:2] for s in rows if not s.startswith("      ")], [f"{i}." for i in range(1, 9)])
+        self.assertEqual(rows[1], "2.   Число лопаток 59. Угловой шаг 6,1017°.")
+        self.assertEqual(rows[4], "      по окружности диаметром 85 мм.")
+        wheel.blades, wheel.holes, wheel.pitch = 60, range(10), 43.0
+        rows = requirement_lines(wheel)
+        self.assertEqual(rows[1], "2.   Число лопаток 60. Угловой шаг 6°.")
+        self.assertEqual(rows[3], "4.   10 отверстий расположены равномерно")
+        self.assertEqual(rows[4], "      по окружности диаметром 86 мм.")
+
+    def test_quarter_circle_rational_spline(self):
+        arc = Wall(
+            np.array([[2.0, 0.0], [2.0, 2.0], [0.0, 2.0]]),
+            np.array([1.0, sqrt(0.5), 1.0]),
+            np.array([0.0, 0.0, 0.0, 1.0, 1.0, 1.0]),
+        )
+        np.testing.assert_allclose(arc.edge_radii(), [2.0, 2.0])
+        xy = arc.coordinates()
+        np.testing.assert_allclose(xy[[0, -1]], arc.points[[0, -1]])
+        angles = np.pi / 4 * (1 - np.cos(np.linspace(0, np.pi, 10)))
+        np.testing.assert_allclose(xy, 2 * np.column_stack((np.cos(angles), np.sin(angles))), atol=1e-7)
+
+    def test_tip_gaps_and_overlap(self):
+        for count, continuous in [(59, False), (61, True)]:
+            edges = []
+            for start in np.arange(count) * 360 / count + 89:
+                edges.append(Arc(np.zeros(2), 108.0, start % 360, (start + 0.3) % 360))
+                if not continuous:
+                    edges.append(Arc(np.zeros(2), 108.0, (start + 0.3) % 360, (start + 5.9) % 360))
+            result = check_tips(edges, 108.0, count, continuous)
+            self.assertEqual(len(result), 0 if continuous else 2 * count)
+            with self.assertRaises(ValueError):
+                check_tips(edges[:-1], 108.0, count, continuous)
+            edges[0].start += 0.02
+            with self.assertRaises(AssertionError):
+                check_tips(edges, 108.0, count, continuous)
+
+    def test_detail_clips_hatch_and_keeps_fillet_with_external_center(self):
+        arc = Arc(np.array([2.0, 0.0]), 1.5, 160.0, 200.0)
+        cut = Section(
+            [np.array([[-2.0, 0.0], [2.0, 0.0]])],
+            [arc],
+            [Polygon([(-2.0, 0.0), (2.0, 0.0), (2.0, 2.0), (-2.0, 2.0)])],
+        )
+        detail = cut.detail(np.zeros(2), 1.0)
+        np.testing.assert_allclose(detail.paths[0], [[-1.0, 0.0], [1.0, 0.0]], atol=1e-8)
+        self.assertAlmostEqual(detail.areas[0].area, np.pi / 2, places=3)
+        self.assertEqual(detail.arcs, [arc])
+
+    def test_no_sdk_access_to_original_or_export_into_blueprints(self):
+        with self.assertRaisesRegex(ValueError, "blueprints"):
+            read_wheel(None, None, MODEL)
+        with self.assertRaisesRegex(ValueError, "blueprints"), document(None, None, LONGITUDINAL):
+            self.fail("Открыт исходный продольник")
+        with self.assertRaisesRegex(ValueError, "blueprints"):
+            export_sheet(MODEL.parent, None, None)
+
+
+class AxialSectionTests(unittest.TestCase):
+    def setUp(self):
+        self.cut = Section(
+            [np.array(xy) for xy in [[[-3, 0], [-3, 4]], [[3, 0], [3, 4]], [[0, 5], [0, 9]]]],
+            [Arc(np.array([-2, 4]), 1, 90, 180), Arc(np.array([2, 4]), 1, 0, 90)],
+            [Polygon([(-2, 0), (2, 0), (2, 5), (0, 9), (-2, 5)])],
+        )
+        self.sides = np.array([[[-1, 5.5], [-0.7, 9]], [[1, 5.5], [0.7, 9]]])
+        self.edges = self.sides + [30, 0]
+        offset = np.array([200, 300])
+        root, tip = self.sides.transpose(1, 0, 2)
+        self.lines = np.array([[[2, 5], [-2, 5]], self.sides[1], self.sides[0][::-1], tip, root]) + offset
+        self.fillets = [
+            Arc(offset + [-1.5, 5.5], 0.5, 270, 0),
+            Arc(offset + [1.5, 5.5], 0.5, 180, 270),
+        ]
+
+    def test_blade_from_longitudinal_and_hatch_below_rim(self):
+        axial = axial_section(self.cut, self.lines, self.fillets, self.edges)
+        self.assertEqual(len(axial.paths), 7)
+        np.testing.assert_allclose(axial.paths[2], [[-2, 5], [2, 5]])
+        np.testing.assert_allclose(axial.paths[3:5], self.sides)
+        np.testing.assert_allclose([a.center for a in axial.arcs[-2:]], [[-1.5, 5.5], [1.5, 5.5]])
+        self.assertAlmostEqual(axial.areas[0].area, 20.0)
+        self.assertAlmostEqual(axial.areas[0].bounds[3], 5.0)
+
+    def test_reject_inconsistent_flow_path(self):
+        self.edges[0, :, 0] += 0.1
+        with self.assertRaisesRegex(ValueError, "Ширина пера"):
+            axial_section(self.cut, self.lines, self.fillets, self.edges)
+
+    def test_reject_missing_fillet(self):
+        with self.assertRaisesRegex(ValueError, "сопряжение пера"):
+            axial_section(self.cut, self.lines, self.fillets[:1], self.edges)
+
+
+class ProjectedEdgesTests(unittest.TestCase):
+    def setUp(self):
+        paths = [
+            [[-6, 12], [8, 12]],
+            [[8, 8], [-6, 8]],
+            [[-5, 14], [-1, 14]],
+            [[7, 14], [3, 14.2]],
+            [[-3, 30], [-3, 33]],
+            [[5, 33], [5, 30.05]],
+        ]
+        cut = Section([np.array(p) for p in paths], [], [Polygon([(-6, 12), (8, 12), (8, 14), (-6, 14)])])
+        self.wheel = SimpleNamespace(section=cut, pitch=10.0 - 1e-12, hole_radius=2, rings=[0, 6, 14, 30])
+        self.hub = np.array([1.0, 10.0]), 9.0
+        self.rim = np.array([1.0, 31.0]), 5.0
+
+    def test_projected_edges_follow_hole_shoulders_and_detail_circle(self):
+        main, hub, rim = drawing_sections(self.wheel, self.hub, self.rim)
+        ends = [[[-6, 12], [-6, 8]], [[8, 12], [8, 8]]]
+        np.testing.assert_allclose(main.paths[-4:-2], ends)
+        np.testing.assert_allclose(hub.paths[-2:], ends)
+        np.testing.assert_allclose(main.paths[-2:], [[[-3, 30], [-3, 14]], [[5, 30.05], [5, 14.1]]])
+        np.testing.assert_allclose(rim.paths[-2:], [[[-3, 30], [-3, 28]], [[5, 30.05], [5, 28]]])
+        self.assertEqual(len(hub.paths), 6)
+        self.assertEqual(len(rim.paths), 4)
+        self.assertEqual(len(self.wheel.section.paths), 6)
+        self.assertIs(main.areas, self.wheel.section.areas)
+
+    def test_missing_shoulder_does_not_extend_to_hole(self):
+        self.wheel.section.paths.pop(2)
+        with self.assertRaisesRegex(ValueError, "уступ ступицы"):
+            drawing_sections(self.wheel, self.hub, self.rim)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -95,6 +95,7 @@ def export_unit_set(model: DrawingData, cad_checks, blisk_id):
 |---|---|
 | [PDF](../PDF/) | [Все листы 1:1](../PDF/1TO1/course_drawings_1TO1.pdf) · [Все листы с увеличенными видами](../PDF/Основной/course_drawings.pdf) |
 | [CDW](../CDW/) | [Лопатки, А1](../CDW/Лопатки.cdw) · [Предпросмотр](../PNG/blades_A1.png) · [Размеры и окружности](../CSV/blade_dimensions.csv) · КОМПАС-3D с SDK, §10.2 ноутбука |
+| [CDW](../CDW/) | [Блиск РК2, А1](../CDW/Блиск.cdw) · [PDF](../PDF/Основной/Блиск.pdf) · [Предпросмотр](../PNG/blisk_A1.png) · По [модели КОМПАС](<../../blueprints/Блиск РК2.m3d>) и [продольнику](../../blueprints/Продольник.cdw), §10.3 ноутбука |
 | [DXF](../DXF/) | [Детали 1:1](../DXF/1TO1/Детали/) · [Основной комплект](../DXF/Основной/) |
 | [JPEG](../JPEG/) | [Листы 1:1](../JPEG/1TO1/) · [Увеличенные виды](../JPEG/Основной/) |
 | [PNG](../PNG/) | [Средние линии и окружности СА2 и РК2](../PNG/stage2_profile_circles.png) · [Построения у втулки](../PNG/hub_guides.png) · [Напряжения в дисках](../PNG/disk_stresses.png) |
