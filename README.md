@@ -8,6 +8,8 @@
 
 [![Лист «Лопатки» А1. Профили СА2 и РК2, приведённые каналы и треугольники скоростей](<General Calc/export/PNG/blades_A1.png>)](<General Calc/export/PNG/blades_A1.png>)
 
+[![Лист «Блиск РК2» А1. Осевое сечение, вид спереди, выносные элементы ступицы и обода, три сечения пера со средними линиями](<General Calc/export/PNG/blisk_A1.png>)](<General Calc/export/PNG/blisk_A1.png>)
+
 ## Номинальный режим
 
 | Исходные условия | Параметры расчёта |
@@ -59,7 +61,7 @@ python -m jupyterlab TVD_1CBK_2st_10000h-General-changes-wide2.ipynb
 
 - **Python и Jupyter.** В [расчётном ноутбуке](<General Calc/TVD_1CBK_2st_10000h-General-changes-wide2.ipynb>) NumPy и SciPy используются для расчёта цикла, решения уравнений ступеней и интегрирования нагрузок. pandas сводит результаты в таблицы.
 - **Matplotlib и ezdxf.** По координатам профилей строятся графики и чертежи. [Выгрузка](<General Calc/export/MD/README.md>) включает таблицы, контуры DXF и листы PDF.
-- **КОМПАС-3D.** Ноутбук создаёт [лист «Лопатки»](<General Calc/export/CDW/Лопатки.cdw>) и [предпросмотр А1](<General Calc/export/PNG/blades_A1.png>). Для построения лопаток подготовлены [точки профилей](<General Calc/export/TXT/Точки профилей/>). [Модель и рабочие чертежи](<General Calc/blueprints/>) хранятся отдельно от автоматической выгрузки.
+- **КОМПАС-3D.** Ноутбук создаёт два редактируемых листа А1 — [«Лопатки»](<General Calc/export/CDW/Лопатки.cdw>) и [«Блиск РК2»](<General Calc/export/CDW/Блиск.cdw>). Для построения лопаток подготовлены [точки профилей](<General Calc/export/TXT/Точки профилей/>). [Модель и рабочие чертежи](<General Calc/blueprints/>) хранятся отдельно от автоматической выгрузки.
 
 ## Литература и методика
 
