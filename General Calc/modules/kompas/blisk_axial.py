@@ -138,10 +138,13 @@ def drawing_sections(w, hub_window, rim_window):
     hub = cut.detail(*hub_window)
     rim = cut.detail(*rim_window)
     # Торцы ступицы продолжаются поперёк отверстия на главном виде и на А.
-    xs = np.vstack(cut.paths)[:, 0]
-    top, bottom = w.pitch + w.hole_radius, w.pitch - w.hole_radius
-    faces = [np.array([[x, top], [x, bottom]]) for x in (xs.min(), xs.max())]
-    hub.paths.extend(faces)
+    faces = []
+    top = hub_window[0][1]
+    if w.hole_radius:
+        xs = np.vstack(cut.paths)[:, 0]
+        top, bottom = w.pitch + w.hole_radius, w.pitch - w.hole_radius
+        faces = [np.array([[x, top], [x, bottom]]) for x in (xs.min(), xs.max())]
+        hub.paths.extend(faces)
 
     # На главном виде обе линии идут до уступов ступицы, на Б — до окружности.
     center, radius = rim_window

@@ -8,6 +8,7 @@ from pathlib import Path
 import ezdxf
 import numpy as np
 from scipy.interpolate import BSpline
+from scipy.spatial import cKDTree
 from shapely import LineString, Point, Polygon, box
 
 from .blades import assign, commit, near, normalized_knots
@@ -122,7 +123,7 @@ def segments(geometry):
             yield from segments(piece)
 
 
-def paths(drawing, region):
+def paths(drawing):
     for lines, get in ((drawing.GetLineSegments(), "GetLineSegment"), (drawing.GetNurbses(), "GetNurbs")):
         for i in range(lines.GetCount()):
             obj = getattr(lines, get)(i)
@@ -130,7 +131,42 @@ def paths(drawing, region):
                 xy = [(obj.GetX1(), obj.GetY1()), (obj.GetX2(), obj.GetY2())]
             else:
                 xy = np.reshape(obj.GetCurve2D().CalculatePolygon(0.001), (-1, 2))
-            yield from segments(LineString(xy).intersection(region))
+            yield np.asarray(xy)
+
+
+def clipped_paths(curves, region):
+    for xy in curves:
+        yield from segments(LineString(xy).intersection(region))
+
+
+def blade_edges(curves, rim, tip):
+    """Оставляем только цепочки кромок от обода до торца пера на виде спереди."""
+    # КОМПАС выдаёт линии у основания и внутри пера тем же стилем, что и контур.
+    # Для поиска связей ориентируем концы по радиусу, сохраняя исходные кривые.
+    ends = np.array([xy[[0, -1]] for xy in curves])
+    if not len(ends):
+        return []
+    radii = np.linalg.norm(ends, axis=2)
+    reverse = radii[:, 0] > radii[:, 1]
+    ends[reverse] = ends[reverse, ::-1]
+    inner, outer = ends.transpose(1, 0, 2)
+    tol = 1e-4  # мм, погрешность координат концов после CalculatePolygon
+
+    def reachable(start, finish, seeds):
+        tree = cKDTree(start)
+        reached = set(np.flatnonzero(seeds))
+        pending = list(reached)
+        while pending:
+            point = finish[pending.pop()]
+            for i in tree.query_ball_point(point, tol):
+                if i not in reached:
+                    reached.add(i)
+                    pending.append(i)
+        return reached
+
+    from_rim = reachable(inner, outer, radii.min(axis=1) <= rim + tol)
+    from_tip = reachable(outer, inner, abs(radii.max(axis=1) - tip) <= tol)
+    return [curves[i] for i in sorted(from_rim & from_tip)]
 
 
 def hatch_polygons(sdk, drawing):
@@ -149,7 +185,7 @@ class Section:
     @classmethod
     def read(cls, sdk, drawing):
         upper = box(-200, 0, 200, 200)
-        curves = list(paths(drawing, upper))
+        curves = list(clipped_paths(paths(drawing), upper))
         arcs = drawing.GetArcs()
         rounds = [Arc.read(arcs.GetArc(i)) for i in range(arcs.GetCount()) if arcs.GetArc(i).GetYc() > 0]
         areas = []
@@ -157,8 +193,8 @@ class Section:
             area = polygon.intersection(upper)
             if area.area > 0:
                 areas.append(area)
-        if len(areas) != 2 or not rounds:
-            raise ValueError("Ожидался осевой разрез через крепёжное отверстие")
+        if len(areas) not in (1, 2) or not rounds:
+            raise ValueError("Ожидался разрез сплошной ступицы или разрез через крепёжное отверстие")
         return cls(curves, rounds, areas)
 
     def hub_corners(self):
@@ -275,15 +311,15 @@ def read_wheel(sdk, app, model):
         profiles = profiles_from_part(sdk, app, part, model.parent)
         material, mass = part.GetMaterial(), part.GetMass() / 1000
         patterns = part.GetModelContainer().GetFeaturePatterns()
-        counts = []
+        # У пера и его скруглений могут быть отдельные массивы с одинаковым шагом.
+        counts = set()
         for i in range(patterns.GetCount()):
             ok, rows, columns = patterns.GetFeaturePattern(i).GetExemplarsCounts(0, 0)
             if ok:
-                counts.append(rows * columns)
+                counts.add(rows * columns)
         ok, x1, y1, z1, x2, y2, z2 = part.GetGabarit(False, False, 0, 0, 0, 0, 0, 0)
-        if not ok or len(counts) != 2:
-            raise ValueError("Проверьте габариты, массив пера и массив отверстий в модели")
-        bolts, blades = sorted(counts)
+        if not ok or not counts:
+            raise ValueError("Проверьте габариты и массив пера в модели")
     with document(sdk, app) as draft:
         collection = views(sdk, draft)
         front = sdk.IAssociationView(collection.Add(sdk.constants.vt_Arbitrary))
@@ -322,22 +358,34 @@ def read_wheel(sdk, app, model):
         arcs = drawing.GetArcs()
         tips = [Arc.read(arcs.GetArc(i)) for i in range(arcs.GetCount())]
         tip = profiles[0].radius
-        tips = check_tips(tips, tip, blades, round(tip, 6) in rings)
+        full_circle = round(tip, 6) in rings
+        blades = len(tips) if full_circle else len(tips) // 2
+        if blades not in counts:
+            raise ValueError(f"В модели не найден массив для {blades} торцов на проекции")
+        tips = check_tips(tips, tip, blades, full_circle)
         rings = sorted(rings | {round(tip, 6)})
-        if len(rings) != 6 or len(holes) != bolts:
-            raise ValueError("Проверьте контуры диска и массив отверстий в виде спереди")
-        holes = np.array(holes)
-        near(holes[:, 2], holes[0, 2])
-        near(np.linalg.norm(holes[:, :2], axis=1), hypot(*holes[0, :2]))
+        if len(rings) != 6 or len(section.areas) != 1 + bool(holes):
+            raise ValueError("Проверьте контуры диска и отверстия на виде спереди и в разрезе")
+        holes = np.asarray(holes, dtype=float).reshape(-1, 3)
+        hole_radius = 0.0
+        if len(holes):
+            if len(holes) not in counts:
+                raise ValueError("Число отверстий на проекции не совпадает с массивом в модели")
+            hole_radius = holes[0, 2]
+            near(holes[:, 2], hole_radius)
+            near(np.linalg.norm(holes[:, :2], axis=1), hypot(*holes[0, :2]))
+        elif counts - {blades}:
+            print("В модели есть дополнительные массивы, но в проекции и разрезе нет отверстий.")
         np.testing.assert_allclose([x2, y2, -x1, -y1, profiles[0].radius], rings[-1], atol=1e-5)
         limits = np.vstack(section.paths)
         near([limits[:, 0].min(), limits[:, 0].max()], [-z2, -z1])
-        # КОМПАС отдаёт также рёбра под ободом, закрытые его передним торцом.
+        # Отбор на полном колесе сохраняет кромки, которые пересекают оси четверти.
+        edges = blade_edges(list(paths(drawing)), rings[-2], tip)
         quadrant = box(x1 - 1, 0, 0, y2 + 1)
         mask = quadrant.difference(Point(0, 0).buffer(rings[-2], quad_segs=512))
-        sector = list(paths(drawing, mask))
+        sector = list(clipped_paths(edges, mask))
         if not sector:
             raise ValueError("Нет видимых кромок пера на торцевом виде")
         return Wheel(
-            profiles, blades, holes[:, :2], holes[0, 2], rings, sector, tips, section, material, mass
+            profiles, blades, holes[:, :2], hole_radius, rings, sector, tips, section, material, mass
         )

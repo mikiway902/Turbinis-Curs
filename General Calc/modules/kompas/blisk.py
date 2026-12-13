@@ -145,14 +145,16 @@ class View(SheetView):
 def detail_centers(w):
     ends = np.vstack(w.section.paths)[:, 0]
     axis = (ends.min() + ends.max()) / 2
-    return ((np.array([axis, w.pitch]), 20.5), (np.array([axis, w.rings[3] + 1.8]), 14.5))
+    hub = w.pitch if len(w.holes) else (w.rings[1] + w.rings[2]) / 2
+    return ((np.array([axis, hub]), 20.5), (np.array([axis, w.rings[3] + 1.8]), 14.5))
 
 
 def draw_main(a, w, section):
     scale = a.scale
     a.section(section, np.zeros(2))
     a.line((-108, 0), (110, 0), 3)
-    a.line((-48, w.pitch * scale), (57, w.pitch * scale), 3)
+    if len(w.holes):
+        a.line((-48, w.pitch * scale), (57, w.pitch * scale), 3)
     for i, (name, profile) in enumerate(zip(SECTIONS, w.profiles)):
         y = profile.radius * scale
         # Непрерывная тонкая линия через перо до начала правой полки.
@@ -190,17 +192,8 @@ def draw_main(a, w, section):
     a.title(0, 298, "Осевое сечение", 8.0)
 
 
-def draw_front(a, w):
+def draw_holes(a, w):
     s = a.scale
-    rings = w.rings[:-1] if w.tips else w.rings
-    for ring in rings:
-        a.arc((0, 0), ring * s, 90.0, 180.0)
-    for arc in w.tips:
-        start, end = max(90.0, arc.start), min(180.0, arc.end)
-        if start < end:
-            a.arc((0, 0), arc.radius * s, start, end)
-    for xy in w.front:
-        a.path(xy * s)
     a.arc((0, 0), w.pitch * s, 87.0, 183.0, 3)
     for x, y in w.holes:
         if x > 1e-5 or y < -1e-5:
@@ -215,8 +208,6 @@ def draw_front(a, w):
             commit(assign(obj, Radius=w.hole_radius, Style=1))
             delta = p / np.linalg.norm(p) * (w.hole_radius * s + 5)
             a.line(p - delta, p + delta, 3)
-    a.line((-w.tip * s - 10, 0), (12, 0), 3)
-    a.line((0, -13), (0, w.tip * s + 12), 3)
     middle = next(p for p in w.holes if p[0] < -1e-5 and p[1] > 1e-5)
     a.callout(
         middle * (1 + w.hole_radius / w.pitch) * s,
@@ -225,6 +216,23 @@ def draw_front(a, w):
         -1,
     )
     a.callout(w.pitch * s * vec(116), (-30, 148), "⌀" + mm(2 * w.pitch))
+
+
+def draw_front(a, w):
+    s = a.scale
+    rings = w.rings[:-1] if w.tips else w.rings
+    for ring in rings:
+        a.arc((0, 0), ring * s, 90.0, 180.0)
+    for arc in w.tips:
+        start, end = max(90.0, arc.start), min(180.0, arc.end)
+        if start < end:
+            a.arc((0, 0), arc.radius * s, start, end)
+    for xy in w.front:
+        a.path(xy * s)
+    if len(w.holes):
+        draw_holes(a, w)
+    a.line((-w.tip * s - 10, 0), (12, 0), 3)
+    a.line((0, -13), (0, w.tip * s + 12), 3)
     a.callout(w.rings[3] * s * vec(160), (-155, 39), "⌀" + mm(2 * w.rings[3]))
     a.callout(w.rings[4] * s * vec(103), (-40, 172), "⌀" + mm(2 * w.rings[4]))
     angle = 124.0
@@ -249,14 +257,15 @@ def draw_details(doc, sdk, w, hub_section, rim_section):
         view.title(
             0, radius * view.scale + 42 if view is a else radius * view.scale + 30, letter + " (5:1)", 9.0
         )
-    a.line((-111, 0), (108, 0), 3)
     pts = np.vstack(w.section.paths)
     width = np.ptp(pts[:, 0]) * a.scale
-    edge = w.hole_radius * a.scale
-    a.dim((width / 2, -edge), (width / 2, edge), (117, 0), 2, "", "")
-    size = a.sy.GetLineDimensions().GetLineDimension(0)
-    sdk.IDimensionText(size).SetSign(1)
-    commit(size)
+    if len(w.holes):
+        a.line((-111, 0), (108, 0), 3)
+        edge = w.hole_radius * a.scale
+        a.dim((width / 2, -edge), (width / 2, edge), (117, 0), 2, "", "")
+        size = a.sy.GetLineDimensions().GetLineDimension(0)
+        sdk.IDimensionText(size).SetSign(1)
+        commit(size)
     bottom = pts[pts[:, 1] == 0, 0]
     x1, x2 = (bottom.min() - hub[0]) * a.scale, (bottom.max() - hub[0]) * a.scale
     base1 = (x1, -np.sqrt((r1 * a.scale) ** 2 - x1**2))
@@ -276,7 +285,7 @@ def draw_details(doc, sdk, w, hub_section, rim_section):
     web = [
         xy
         for xy in w.section.paths
-        if len(xy) == 2 and np.ptp(xy[:, 1]) > 15 and xy[:, 1].min() > w.pitch and xy[:, 1].max() < w.rings[3]
+        if len(xy) == 2 and np.ptp(xy[:, 1]) > 15 and xy[:, 1].min() > hub[1] and xy[:, 1].max() < w.rings[3]
     ]
     if len(web) != 2:
         raise ValueError("Для проставления толщины ожидаются две образующие полотна")
@@ -370,21 +379,27 @@ def draw_tables(a, w):
 
 
 def requirement_lines(w):
-    return [
-        "1.   Размеры для справок.",
-        f"2.   Число лопаток {w.blades}. Угловой шаг {mm(360 / w.blades, 4)}°.",
-        "3.   Лопатки и диск выполнены за одно целое.",
-        f"4.   {len(w.holes)} отверстий расположены равномерно",
-        f"      по окружности диаметром {mm(2 * w.pitch)} мм.",
-        "5.   В таблице R — расстояние от оси колеса",
-        "      до плоскости сечения пера.",
-        "6.   Начало координат X и Y совпадает с центром",
-        "      вписанной окружности каждого профиля.",
-        "7.   Точки пронумерованы от входной кромки",
-        "      к выходной по спинке и корытцу.",
-        "8.   Между сечениями обеспечить плавный",
-        "      переход по поверхности пера.",
+    items = [
+        "Размеры для справок.",
+        f"Число лопаток {w.blades}. Угловой шаг {mm(360 / w.blades, 4)}°.",
+        "Лопатки и диск выполнены за одно целое.",
     ]
+    if len(w.holes):
+        items.append(
+            f"{len(w.holes)} отверстий расположены равномерно\nпо окружности диаметром {mm(2 * w.pitch)} мм."
+        )
+    items.extend([
+        "В таблице R — расстояние от оси колеса\nдо плоскости сечения пера.",
+        "Начало координат X и Y совпадает с центром\nвписанной окружности каждого профиля.",
+        "Точки пронумерованы от входной кромки\nк выходной по спинке и корытцу.",
+        "Между сечениями обеспечить плавный\nпереход по поверхности пера.",
+    ])
+    rows = []
+    for number, item in enumerate(items, 1):
+        first, *rest = item.splitlines()
+        rows.append(f"{number}.   {first}")
+        rows.extend(f"      {line}" for line in rest)
+    return rows
 
 
 def stamp_fields(c, w):
@@ -536,18 +551,30 @@ def verify(sdk, app, path, w, cambers):
 
         width = np.ptp(np.vstack(w.section.paths)[:, 0])
         near(sizes(main), [width])
-        diam, base, left, right, height, upper = sizes(hub)
+        hub_sizes = sizes(hub)
+        if len(w.holes):
+            near(hub_sizes.pop(0), 2 * w.hole_radius)
+        base, left, right, height, upper = hub_sizes
         lower, lip = sizes(rim)
-        near([diam, base + left + right, height], [2 * w.hole_radius, width, w.rings[2] - w.rings[1]])
+        near([base + left + right, height], [width, w.rings[2] - w.rings[1]])
         if not 0 < lower < upper < lip:
             raise ValueError("Проверить размеры полотна диска и обода")
         leaders = sdk.ISymbols2DContainer(front).GetLeaders()
         labels = [
             sdk.ILeader(leaders.GetLeader(i)).GetTextOnShelf().GetStr() for i in range(leaders.GetCount())
         ]
-        if f"Число лопаток {w.blades}" not in labels or f"{len(w.holes)} отв. ⌀{mm(diam)}" not in labels:
+        holes = [f"{len(w.holes)} отв. ⌀{mm(2 * w.hole_radius)}"] if len(w.holes) else []
+        if f"Число лопаток {w.blades}" not in labels or [s for s in labels if "отв." in s] != holes:
             raise ValueError("Неверное число лопаток или отверстий")
-        outlines = sdk.IDrawingContainer(front).GetPolyLines2D()
+        drawing = sdk.IDrawingContainer(front)
+        lines = drawing.GetLineSegments()
+        straight = []
+        for i in range(lines.GetCount()):
+            line = lines.GetLineSegment(i)
+            if line.GetStyle() == 1:
+                straight.append([[line.GetX1(), line.GetY1()], [line.GetX2(), line.GetY2()]])
+        near(straight, [xy for xy in w.front if len(xy) == 2])
+        outlines = drawing.GetPolyLines2D()
         expected = [xy for xy in w.front if len(xy) > 2]
         if outlines.GetCount() != len(expected):
             raise ValueError("При сохранении изменилось количество кромок")

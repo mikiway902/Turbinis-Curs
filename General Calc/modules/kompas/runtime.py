@@ -44,7 +44,10 @@ def kompas_session(sdk, bin_dir):
         # Сохраняем настройки установленного КОМПАС в изолированном сеансе экспорта.
         preferences = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ascon"
         if preferences.is_dir():
-            shutil.copytree(preferences, Path(config) / "ascon")
+            # Файл рабочего стола восстанавливает вкладки и блокирует оригиналы при запуске.
+            shutil.copytree(
+                preferences, Path(config) / "ascon", ignore=shutil.ignore_patterns("*.dsk", "recent_files.xml")
+            )
         env = dict(os.environ, XDG_CONFIG_HOME=config)
         if env.get("DISPLAY"):
             env.setdefault("QT_QPA_PLATFORM", "xcb")

@@ -8,12 +8,13 @@ from types import SimpleNamespace
 
 import ezdxf
 import numpy as np
-from shapely import Polygon
+from shapely import Polygon, box
 
 from modules.kompas.blisk import (
     DETAILS,
     LONGITUDINAL,
     MODEL,
+    detail_centers,
     export_sheet,
     read_cambers,
     requirement_lines,
@@ -24,7 +25,9 @@ from modules.kompas.blisk_model import (
     Profile,
     Section,
     Wall,
+    blade_edges,
     check_tips,
+    clipped_paths,
     document,
     read_wheel,
 )
@@ -43,6 +46,13 @@ class BliskDrawingTests(unittest.TestCase):
         self.assertEqual(rows[1], "2.   Число лопаток 60. Угловой шаг 6°.")
         self.assertEqual(rows[3], "4.   10 отверстий расположены равномерно")
         self.assertEqual(rows[4], "      по окружности диаметром 86 мм.")
+
+    def test_requirements_for_solid_hub(self):
+        rows = requirement_lines(SimpleNamespace(blades=59, holes=np.empty((0, 2))))
+        self.assertEqual(len(rows), 11)
+        self.assertNotIn("отверст", " ".join(rows))
+        self.assertEqual([s[:2] for s in rows if not s.startswith("      ")], [f"{i}." for i in range(1, 8)])
+        self.assertEqual(rows[3], "4.   В таблице R — расстояние от оси колеса")
 
     def test_quarter_circle_rational_spline(self):
         arc = Wall(
@@ -90,6 +100,37 @@ class BliskDrawingTests(unittest.TestCase):
             self.fail("Открыт исходный продольник")
         with self.assertRaisesRegex(ValueError, "blueprints"):
             export_sheet(MODEL.parent, None, None)
+
+
+class FrontViewTests(unittest.TestCase):
+    def test_keep_only_chains_from_rim_to_tip(self):
+        foot = np.array([[0, 9.5], [0, 10.1]])
+        middle = np.array([[0, 14], [0, 10.1]])
+        side = np.array([[0, 14], [0.2, 17], [0, 20]])
+        other = np.array([[12, 16], [6, 8]])
+        curves = [
+            side,
+            np.array([[0, 10.1], [1, 10.1]]),  # поперечная линия у обода
+            np.array([[6, 8], [7, 9], [9, 12]]),  # внутренняя линия от обода
+            foot,
+            np.array([[0, 20], [1, 15]]),  # внутренняя линия от торца
+            other,
+            np.array([[0, 12], [0, 12.002]]),  # обрывок внутри пера
+            middle,
+        ]
+        result = blade_edges(curves, 10, 20)
+        self.assertEqual(len(result), 4)
+        for actual, expected in zip(result, [side, foot, other, middle], strict=True):
+            np.testing.assert_array_equal(actual, expected)
+
+    def test_clip_partial_blade_after_finding_its_outer_endpoint(self):
+        side = np.array([[-1, 10], [0, 12], [8, 15]])
+        foot = np.array([[-1, 9], [-1, 10]])
+        edges = blade_edges([side, foot], 10, 17)
+        sector = list(clipped_paths(edges, box(-20, 0, 0, 20)))
+        self.assertEqual(len(sector), 2)
+        np.testing.assert_allclose(sector[0], [[-1, 10], [0, 12]])
+        np.testing.assert_allclose(sector[1], foot)
 
 
 class CamberTests(unittest.TestCase):
@@ -200,6 +241,19 @@ class ProjectedEdgesTests(unittest.TestCase):
         self.wheel.section.paths.pop(2)
         with self.assertRaisesRegex(ValueError, "уступ ступицы"):
             drawing_sections(self.wheel, self.hub, self.rim)
+
+    def test_solid_hub_preserves_faces_without_extra_lines(self):
+        wheel = self.wheel
+        wheel.holes = np.empty((0, 2))
+        wheel.hole_radius = 0
+        del wheel.pitch
+        wheel.section.paths[:2] = [np.array([[x, 6], [x, 14]]) for x in (-6, 8)]
+        np.testing.assert_allclose(detail_centers(wheel)[0][0], self.hub[0])
+        main, hub, rim = drawing_sections(wheel, self.hub, self.rim)
+        self.assertEqual(len(hub.paths), 4)
+        self.assertEqual(len(main.paths), len(wheel.section.paths) + 2)
+        np.testing.assert_allclose(main.paths[-2:], [[[-3, 30], [-3, 14]], [[5, 30.05], [5, 14.1]]])
+        self.assertEqual(len(rim.paths), 4)
 
 
 if __name__ == "__main__":
