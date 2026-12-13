@@ -9,7 +9,17 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from shapely.affinity import translate
 
-from .blades import SheetView, assign, commit, near, preview, rich, vec
+from ..dxf.profiles import CAD_SECTIONS
+from .blades import (
+    SheetView,
+    assign,
+    commit,
+    near,
+    normalized_knots,
+    preview,
+    rich,
+    vec,
+)
 from .blisk_axial import drawing_sections, read_axial, rim_corners
 from .blisk_model import Arc, document, hatch_polygons, read_wheel, views
 from .runtime import kompas_session, load_sdk
@@ -17,7 +27,8 @@ from .runtime import kompas_session, load_sdk
 PROJECT = Path(__file__).resolve().parents[2]
 MODEL = PROJECT / "blueprints" / "Блиск РК2.m3d"
 LONGITUDINAL = MODEL.with_name("Продольник.cdw")
-MERIDIONAL = Path("DXF/1TO1/Детали/Проточная часть/meridional_2d.dxf")
+DETAILS = Path("DXF/1TO1/Детали")
+MERIDIONAL = DETAILS / "Проточная часть/meridional_2d.dxf"
 SECTIONS = ("I", "II", "III")
 SECTION_SPAN = (-48.0, 38.0)  # От начала выносной линии до правой полки, мм листа.
 MAIN_SCALE = 2.5
@@ -293,7 +304,15 @@ def draw_details(doc, sdk, w, hub_section, rim_section):
     b.dim((left - rim) * b.scale, (right - rim) * b.scale, (0, -98), 1, "", "")
 
 
-def draw_profiles(a, w):
+def read_cambers(profiles, root):
+    # Эскизы на блиске идут от периферии к втулке, в CAD_SECTIONS порядок обратный.
+    return [
+        profile.read_camber(root / DETAILS / "profiles" / f"RK2_{key}.dxf")
+        for profile, (_, key, _) in zip(profiles, reversed(CAD_SECTIONS), strict=True)
+    ]
+
+
+def draw_profiles(a, w, cambers):
     a.title(15, 95, "Сечения пера (10:1)", 8.0)
     a.line((-85, 0), (120, 0), 3)
     a.line((0, -116), (0, 56), 3)
@@ -301,7 +320,7 @@ def draw_profiles(a, w):
     a.leader((0, 40), (0, 56), 1)
     a.text((116, 5), "X")
     a.text((-6, 49), "Y")
-    for i, (profile, name) in enumerate(zip(w.profiles, SECTIONS)):
+    for i, (profile, name, camber) in enumerate(zip(w.profiles, SECTIONS, cambers, strict=True)):
         for wall in (profile.suction, profile.pressure):
             obj = a.g.GetNurbses().Add()
             if not obj.SetNurbsParams(
@@ -309,6 +328,7 @@ def draw_profiles(a, w):
             ):
                 raise ValueError("КОМПАС не построил стенку пера")
             commit(assign(obj, Style=(1, 4, 1)[i]))
+        a.spline(camber.control_points[:, :2] * a.scale, camber)
         a.callout(
             profile.suction.points[0] * a.scale,
             (-41 - i * 18, 64 - i * 12),
@@ -376,7 +396,7 @@ def stamp_fields(c, w):
     }
 
 
-def create(sdk, app, path, w):
+def create(sdk, app, path, w, cambers):
     with document(sdk, app) as d:
         doc = sdk.IDrawingDocument(d)
         assign(
@@ -400,7 +420,7 @@ def create(sdk, app, path, w):
         types = setter.argtypes
         setter.argtypes = [*types[:-1], ctypes.c_int32]
         try:
-            draw_profiles(View(sdk, doc, PROFILE_SCALE, "Сечения пера", 118.0, 149.0), w)
+            draw_profiles(View(sdk, doc, PROFILE_SCALE, "Сечения пера", 118.0, 149.0), w, cambers)
         finally:
             setter.argtypes = types
         draw_tables(View(sdk, doc, 1.0, "Таблицы и технические требования", 0.0, 0.0), w)
@@ -452,7 +472,7 @@ def verify_notes(sdk, view, w):
             raise ValueError("Изменился шрифт технических требований")
 
 
-def verify(sdk, app, path, w):
+def verify(sdk, app, path, w, cambers):
     """Проверка уже записанных объектов, включая таблицы, номиналы и узлы профиля."""
     with document(sdk, app, path) as saved:
         sheets = saved.GetLayoutSheets()
@@ -534,17 +554,24 @@ def verify(sdk, app, path, w):
         for i, xy in enumerate(expected):
             near(outlines.GetPolyLine2D(i).GetPoints(), xy.ravel())
         curves = sdk.IDrawingContainer(profiles).GetNurbses()
-        if curves.GetCount() != 6:
-            raise ValueError("Потеряны сплайны сечений пера")
-        for i, p in enumerate(w.profiles):
+        if curves.GetCount() != 3 * len(SECTIONS):
+            raise ValueError("Для каждого сечения пера нужны две стенки и средняя линия")
+        for i, (p, camber) in enumerate(zip(w.profiles, cambers, strict=True)):
             for j, wall in enumerate((p.suction, p.pressure)):
-                obj = curves.GetNurbs(2 * i + j)
+                obj = curves.GetNurbs(3 * i + j)
                 ok, points, weights, knots = obj.GetNurbsParams([], [], [])
                 if not ok or obj.GetDegree() != 3 or obj.IsClosed():
                     raise ValueError("Изменился тип сплайна пера")
                 near(points, wall.points.ravel())
                 near(weights, wall.weights)
                 near(knots, wall.knots)
+            obj = curves.GetNurbs(3 * i + 2)
+            ok, points, weights, knots = obj.GetNurbsParams([], [], [])
+            if not ok or obj.GetDegree() != 4 or obj.IsClosed() or obj.IsPeriodic() or obj.GetStyle() != 3:
+                raise ValueError(f"Изменились тип или стиль средней линии сечения {SECTIONS[i]}")
+            near(points, camber.control_points[:, :2].ravel())
+            near(weights, list(camber.weights) or np.ones(len(camber.control_points)))
+            near(knots, normalized_knots(camber))
         grids = sdk.ISymbols2DContainer(tables).GetDrawingTables()
         if grids.GetCount() != 2:
             raise ValueError("Не хватает таблицы координат или радиусов")
@@ -582,8 +609,9 @@ def export_sheet(root, sdk, bin_dir):
                 raise RuntimeError(f"Закройте выходной файл {target} и повторите экспорт.")
             w = read_wheel(sdk, app, model)
             w.section = read_axial(sdk, app, longitudinal, root / MERIDIONAL, w.section)
-            create(sdk, app, path, w)
-            verify(sdk, app, path, w)
+            cambers = read_cambers(w.profiles, root)
+            create(sdk, app, path, w, cambers)
+            verify(sdk, app, path, w, cambers)
             image = preview(app, bin_dir, path)
         if MODEL.read_bytes() != model.read_bytes() or LONGITUDINAL.read_bytes() != longitudinal.read_bytes():
             raise RuntimeError("Во время экспорта изменилась модель или продольник. Повторите построение.")

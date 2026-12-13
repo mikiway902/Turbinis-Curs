@@ -5,11 +5,12 @@ from dataclasses import dataclass
 from math import hypot
 from pathlib import Path
 
+import ezdxf
 import numpy as np
 from scipy.interpolate import BSpline
 from shapely import LineString, Point, Polygon, box
 
-from .blades import assign, commit, near
+from .blades import assign, commit, near, normalized_knots
 
 
 @dataclass
@@ -63,6 +64,35 @@ class Profile:
         near(suction.points[[0, -1]], pressure.points[[0, -1]])
         near(suction.edge_radii(), pressure.edge_radii())
         return cls(radius, suction, pressure)
+
+    def read_camber(self, path):
+        """Переносим среднюю линию из DXF в систему координат эскиза РК2."""
+        if not path.is_file():
+            raise FileNotFoundError(f"Выполните экспорт профилей в §10.1. Нет файла {path}")
+        space = ezdxf.readfile(path).modelspace()
+
+        def spline(layer, degree):
+            curves = space.query(f'SPLINE[layer=="{layer}"]')
+            if len(curves) != 1 or curves[0].closed or curves[0].dxf.degree != degree:
+                raise ValueError(f"{path.name} — ожидался один открытый сплайн слоя {layer} степени {degree}")
+            return curves[0]
+
+        # Один сдвиг для спинки, корытца и средней линии. Проверяем весь
+        # контур, чтобы заметить устаревший DXF или переставленные сечения.
+        suction = spline("SUCTION", 2)
+        pressure = spline("PRESSURE", 2)
+        camber = spline("CAMBER", 3)
+        offset = self.suction.points[0] - suction.control_points[0, :2]
+        camber.translate(*offset, 0.0)
+        try:
+            for wall, source in ((self.suction, suction), (self.pressure, pressure)):
+                near(source.control_points[:, :2] + offset, wall.points)
+                near(source.weights, wall.weights)
+                near(normalized_knots(source), wall.knots)
+            near(camber.control_points[[0, -1], :2], self.suction.points[[0, -1]])
+        except AssertionError as error:
+            raise ValueError(f"{path.name} не совпадает с эскизом РК2 на R{self.radius:g}") from error
+        return camber
 
 
 @dataclass

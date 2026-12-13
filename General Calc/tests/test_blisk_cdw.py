@@ -2,15 +2,26 @@
 
 import unittest
 from math import sqrt
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
+import ezdxf
 import numpy as np
 from shapely import Polygon
 
-from modules.kompas.blisk import LONGITUDINAL, MODEL, export_sheet, requirement_lines
+from modules.kompas.blisk import (
+    DETAILS,
+    LONGITUDINAL,
+    MODEL,
+    export_sheet,
+    read_cambers,
+    requirement_lines,
+)
 from modules.kompas.blisk_axial import axial_section, drawing_sections
 from modules.kompas.blisk_model import (
     Arc,
+    Profile,
     Section,
     Wall,
     check_tips,
@@ -79,6 +90,47 @@ class BliskDrawingTests(unittest.TestCase):
             self.fail("Открыт исходный продольник")
         with self.assertRaisesRegex(ValueError, "blueprints"):
             export_sheet(MODEL.parent, None, None)
+
+
+class CamberTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.folder = self.root / DETAILS / "profiles"
+        self.folder.mkdir(parents=True)
+        self.profiles = []
+        self.expected = []
+        for i, key in enumerate(("tip", "middle", "root")):
+            doc = ezdxf.new()
+            space = doc.modelspace()
+            offset = np.array([-4.0 - i, 1.0 - i])
+            length = 12.0 + 2 * i
+            walls = []
+            for layer, height in (("SUCTION", 2), ("PRESSURE", -1)):
+                xy = np.array([[0, 0], [length / 2, height], [length, 0]])
+                weights = np.array([1.0, 0.9, 1.0])
+                space.add_rational_spline(xy, weights, degree=2, dxfattribs={"layer": layer})
+                walls.append(Wall(xy + offset, weights, np.array([0, 0, 0, 1, 1, 1])))
+            camber = np.array([[0, 0], [3, 0.3], [length - 3, 0.3], [length, 0]])
+            space.add_open_spline(camber, degree=3, dxfattribs={"layer": "CAMBER"})
+            doc.saveas(self.folder / f"RK2_{key}.dxf")
+            self.profiles.append(Profile(108 - 10 * i, *walls))
+            self.expected.append(camber + offset)
+
+    def test_cambers_follow_section_order_and_sketch_origin(self):
+        curves = read_cambers(self.profiles, self.root)
+        for curve, expected in zip(curves, self.expected, strict=True):
+            np.testing.assert_allclose(curve.control_points[:, :2], expected)
+
+    def test_reject_swapped_sections(self):
+        with self.assertRaisesRegex(ValueError, "RK2_tip"):
+            read_cambers(self.profiles[::-1], self.root)
+
+    def test_reject_changed_wall_even_if_both_edges_match(self):
+        self.profiles[1].pressure.points[1, 1] += 0.1
+        with self.assertRaisesRegex(ValueError, "RK2_middle"):
+            read_cambers(self.profiles, self.root)
 
 
 class AxialSectionTests(unittest.TestCase):
