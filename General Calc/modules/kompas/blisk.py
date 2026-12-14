@@ -404,10 +404,10 @@ def requirement_lines(w):
 
 def stamp_fields(c, w):
     return {
-        c.ksStPartNumber: "Блиск РК2",
+        c.ksStPartNumber: "",
+        c.ksStMaterial: "",
         c.ksStScale: mm(MAIN_SCALE) + ":1",
         c.ksStMass: mm(w.mass_kg, 3),
-        c.ksStMaterial: w.material,
     }
 
 
@@ -508,7 +508,7 @@ def verify(sdk, app, path, w, cambers):
         stamp = sheets.GetItem(0).GetStamp()
         for key, value in stamp_fields(sdk.constants, w).items():
             if stamp.GetText(key).GetStr() != value:
-                raise ValueError(f"В штампе изменено поле «{value}»")
+                raise ValueError(f"В графе {key} штампа ожидалось значение {value!r}")
         collection = views(sdk, saved)
         if collection.GetCount() != 7:
             raise ValueError("В листе должно быть шесть видов помимо системного")

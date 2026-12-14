@@ -20,7 +20,7 @@
 
 [![Продольный разрез турбины с выносными элементами А–Ж и сечением К–К](<General Calc/export/PNG/longitudinal_A0.png>)](<General Calc/export/PNG/longitudinal_A0.png>)
 
-**Поперечный разрез турбины, А1** · [Поперечник.cdw](<General Calc/blueprints/Поперечник.cdw>)
+**Поперечный разрез турбины, А1** · [Поперечник.cdw](<General Calc/export/CDW/Поперечник.cdw>) · [Поперечник.pdf](<General Calc/export/PDF/Основной/Поперечник.pdf>)
 
 [![Поперечный разрез турбины с опорными стойками, подшипником и лопаточным венцом](<General Calc/export/PNG/transverse_A1.png>)](<General Calc/export/PNG/transverse_A1.png>)
 

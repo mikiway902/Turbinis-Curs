@@ -18,6 +18,7 @@ from modules.kompas.blisk import (
     export_sheet,
     read_cambers,
     requirement_lines,
+    stamp_fields,
 )
 from modules.kompas.blisk_axial import axial_section, drawing_sections
 from modules.kompas.blisk_model import (
@@ -34,6 +35,11 @@ from modules.kompas.blisk_model import (
 
 
 class BliskDrawingTests(unittest.TestCase):
+    def test_stamp_keeps_mass_and_scale_without_name_or_material(self):
+        keys = SimpleNamespace(ksStPartNumber=1, ksStMaterial=3, ksStMass=5, ksStScale=6)
+        wheel = SimpleNamespace(mass_kg=3.83214, material="Сталь 10 ГОСТ 1050-2013")
+        self.assertEqual(stamp_fields(keys, wheel), {1: "", 3: "", 5: "3,832", 6: "2,5:1"})
+
     def test_requirements_keep_indents_and_follow_wheel(self):
         wheel = SimpleNamespace(blades=59, holes=range(8), pitch=42.5)
         rows = requirement_lines(wheel)
