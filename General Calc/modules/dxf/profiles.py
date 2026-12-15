@@ -59,6 +59,27 @@ def common_velocity_vertices(raw):
     return np.vstack((np.zeros(2), -c, -(c - u)))
 
 
+def velocity_angle(vector):
+    """Положительный угол от окружной полуоси треугольника на листе."""
+    x, y = vector
+    return np.degrees(np.arctan2(-y, abs(x)))
+
+
+def profile_flow_angles(profile, triangles, key, row):
+    """На СА показываем α₀ и α₁, на РК — β₁ и β₂ из тех же треугольников."""
+    _, c1, w1 = common_velocity_vertices(triangles[key, "inlet"])
+    if row == "СА2":
+        return profile["beta_in_flow"], velocity_angle(c1)
+    _, _, w2 = common_velocity_vertices(triangles[key, "outlet"])
+    return velocity_angle(w1), velocity_angle(w2)
+
+
+def flow_rays(angles, rotor):
+    """Входной луч направлен против потока, выходной — по потоку."""
+    a = np.radians(angles)
+    return np.column_stack(((1 if rotor else -1) * np.cos(a), [1, -1] * np.sin(a)))
+
+
 PROFILE_SIDE_LAYERS = {"suction": "SUCTION", "pressure": "PRESSURE"}
 
 

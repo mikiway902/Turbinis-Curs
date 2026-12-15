@@ -12,6 +12,7 @@ from .profiles import (
     blade_sheet_coordinates,
     edge_chord,
     profile_metal_edges,
+    profile_flow_angles,
     stage2_circles,
 )
 from .sheet import UNIT_SHEETS
@@ -115,14 +116,15 @@ def check_unit_set(model: DrawingData, unit, sheets):
             arcs = [
                 (e.dxf.end_angle - e.dxf.start_angle) % 360 for e in space.query('ARC[layer=="PROFILE_DIMS"]')
             ]
-            vertex_errors = check_angle_vertices(space, cambers)
+            vertex_errors = check_angle_vertices(space, cambers, model)
             measure("Вершины углов на концах средних линий", vertex_errors, np.zeros(18), 1e-8)
             lengths, angles = [], []
-            for key in pairs:
-                p = model.profiles[key]
+            section_keys = {j: name for j, name, _ in CAD_SECTIONS}
+            for row, j in pairs:
+                p = model.profiles[row, j]
                 chord_mm, gamma = edge_chord(profile_metal_edges(p)[0])
                 lengths.append([1000 * p["pitch"], 1000 * p["bax"], chord_mm, 1000 * p["throat_m"]])
-                angles.extend([p["beta_in_metal"], p["beta_out_metal"], gamma])
+                angles.extend((*profile_flow_angles(p, model.triangles, section_keys[j], row), gamma))
             for col, title in enumerate(("шаг", "осевая ширина", "хорда по кромкам", "горло")):
                 measure("Размерные линии — " + title, dims[col::4], np.asarray(lengths)[:, col])
             np.testing.assert_allclose(

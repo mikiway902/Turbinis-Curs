@@ -10,11 +10,12 @@ from .model import DrawingData
 from .profiles import (
     CAD_SECTIONS,
     CAD_VENETS,
-    blade_sheet_coordinates,
     draw_blade_splines,
     edge_chord,
     split_profile,
     profile_metal_edges,
+    profile_flow_angles,
+    flow_rays,
     profile_mean_line,
     stage2_circles,
 )
@@ -64,10 +65,10 @@ def unit_thickness_circle(p):
     return 1000 * center, 1000 * radius
 
 
-def unit_profile(s, p, circles, x, y, row, *, hub):
+def unit_profile(s, p, circles, x, y, row, *, angles, hub):
     """Пара в масштабе 1:1. Отступы выносок и высота текста заданы на бумаге в мм."""
     bounds = profile_sheet_bounds(p, circles, row)
-    view, split, directions = profile_view(s, p, circles, (x, y), row, 1.0, bounds, hub=hub)
+    view, split = profile_view(s, p, circles, (x, y), row, 1.0, bounds, hub=hub)
     rotor = row == "РК2"
     side = 1 if rotor else -1  # сторона выхода потока на листе
     pitch = 1000 * p["pitch"]
@@ -151,21 +152,21 @@ def unit_profile(s, p, circles, x, y, row, *, hub):
 
     # Вход на соседнем профиле, выход и угол хорды на исходном.
     inlet = view(split[0] + step)
-    upstream, downstream = blade_sheet_coordinates(directions, row) * [[-1], [1]]
+    upstream, downstream = flow_rays(angles, rotor)
     reference = 0.0 if rotor else np.pi
     radius = pitch - r_le - 1.4 if rotor else 9.0
     s.line(inlet, inlet + [side * (radius + 1.0), 0.0])
     s.line(inlet, inlet + (radius + 2.0) * upstream)
     mark, angle = s.angle(inlet, radius, upstream, reference, layer="PROFILE_DIMS")
     elbow = (x + (2 if rotor else 23), y + 30)
-    callout(mark, elbow, ("β₁л=" if rotor else "α₀л=") + mm(angle, 1) + "°", -side)
+    callout(mark, elbow, ("β₁=" if rotor else "α₀=") + mm(angle, 1) + "°", -side)
 
     # Обе дуги на выходе имеют одну вершину в выходном конце средней линии.
     s.line(rear, rear + [20 * side, 0.0])
     s.line(rear, rear + 13 * downstream)
     s.line(rear, rear + 20 * along, "CHORD")
     for radius, vector, name, dy in (
-        (10.0, downstream, "β₂л" if rotor else "α₁л", -6.0 if rotor else -2.6),
+        (10.0, downstream, "β₂" if rotor else "α₁", -6.0 if rotor else -2.6),
         (18.0, along, "γ", -19.0),
     ):
         mark, angle = s.angle(rear, radius, vector, reference, layer="PROFILE_DIMS")
@@ -203,8 +204,8 @@ def unit_stage(model: DrawingData):
         ["⌀ выходной кромки, мм"],
         ["Макс. толщина, мм"],
         ["Площадь, мм²"],
-        ["Вход по металлу, °"],
-        ["Выход по металлу, °"],
+        ["Поток на входе, °"],
+        ["Поток на выходе, °"],
         ["Угол установки, °"],
         ["Угол горла, °"],
     ]
@@ -217,7 +218,8 @@ def unit_stage(model: DrawingData):
         label(s, x, 749, f"r = {mm(radius, 3)} мм     ρ = {mm(rho, 3)}", 4.4)
         for (row, _), y in zip(CAD_VENETS, (681.0, 496.0), strict=True):
             p = model.profiles[row, j]
-            d_max = unit_profile(s, p, circles[row, j], x, y, row, hub=(j == 0))
+            angles = profile_flow_angles(p, model.triangles, key, row)
+            d_max = unit_profile(s, p, circles[row, j], x, y, row, angles=angles, hub=(j == 0))
             data[0].append(row)
             chord_mm, gamma = edge_chord(profile_metal_edges(p)[0])
             values = (
@@ -229,8 +231,7 @@ def unit_stage(model: DrawingData):
                 p["rTE"] * 2000,
                 d_max,
                 p["area"] * 1e6,
-                p["beta_in_metal"],
-                p["beta_out_metal"],
+                *angles,
                 gamma,
                 p["throat_angle_deg"],
             )

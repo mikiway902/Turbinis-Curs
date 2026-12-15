@@ -12,7 +12,7 @@ import ezdxf
 import numpy as np
 import pandas as pd
 
-from modules.dxf.profiles import blade_sheet_coordinates, profile_metal_edges
+from modules.dxf.profiles import blade_sheet_coordinates, flow_rays, profile_flow_angles, profile_metal_edges
 from modules.dxf.sheet import UNIT_SHEETS, unit_frame
 from modules.dxf.unit import make_unit_sheet
 from modules.output.exports import ExportPaths
@@ -57,6 +57,19 @@ class CalculationTests(unittest.TestCase):
 class DrawingTests(unittest.TestCase):
     def setUp(self):
         self.rows = [{"Венец": row, "Z": str(z)} for row, z in (("СА2", 41), ("РК2", 53)) for _ in range(5)]
+
+    def test_profile_dimensions_follow_velocity_triangles(self):
+        triangles = {
+            ("root", "inlet"): [[0, 0], [2, 0], [3, 1]],
+            ("root", "outlet"): [[0, 0], [1, 0], [0, 2]],
+        }
+        profile = dict(beta_in_flow=90, beta_in_metal=93, beta_out_metal=11)
+        for row, expected in (("СА2", [90, 18.43494882]), ("РК2", [45, 63.43494882])):
+            angles = profile_flow_angles(profile, triangles, "root", row)
+            np.testing.assert_allclose(angles, expected)
+            rays = flow_rays(angles, row == "РК2")
+            x, y = rays.T
+            np.testing.assert_allclose(np.degrees(np.arctan2(y * [1, -1], x if row == "РК2" else -x)), expected)
 
     def test_velocity_scale_in_paper_units(self):
         self.assertEqual(velocity_scale_label(1 / 4), "Масштаб 0,25 мм/(м/с)")

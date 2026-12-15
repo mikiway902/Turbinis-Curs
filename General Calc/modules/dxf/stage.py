@@ -13,6 +13,8 @@ from .profiles import (
     draw_profile_pair,
     split_profile,
     profile_metal_edges,
+    profile_flow_angles,
+    flow_rays,
     profile_mean_line,
     stage2_circles,
     style_sheet_camber,
@@ -62,17 +64,15 @@ def profile_view(sheet, profile, circle_data, center, row, scale, bounds, *, hub
     _, camber = profile_mean_line(profile, split, directions)
     # На листе 1 у втулки нужны только касательные. Нормали оставляем в отдельных построениях.
     draw_profile_pair(sheet.msp, profile, walls, camber, view, hub=hub, with_normals=False)
-    # Угловой размер продолжается непосредственно от концов сплайна по его касательным.
-    tangents = camber([0.0, 1.0], nu=1)
-    return view, camber([0.0, 1.0]), tangents / np.linalg.norm(tangents, axis=1)[:, None]
+    return view, camber([0.0, 1.0])
 
 
-def draw_profile(sheet, profile, circle_data, center, row, scale, bounds, *, hub=False):
+def draw_profile(sheet, profile, circle_data, center, row, scale, bounds, *, angles, hub=False):
     pitch = profile["pitch"] * 1000
     rotor = row == "РК2"
     handedness = -1 if rotor else 1
     low, high = bounds
-    view, split, directions = profile_view(sheet, profile, circle_data, center, row, scale, bounds, hub=hub)
+    view, split = profile_view(sheet, profile, circle_data, center, row, scale, bounds, hub=hub)
 
     # Шаг по выходным кромкам, осевая ширина по экстремумам правого профиля.
     contour = profile["polygon"] * 1000
@@ -125,13 +125,13 @@ def draw_profile(sheet, profile, circle_data, center, row, scale, bounds, *, hub
 
     # Углы от окружных полуосей. У СА на выходе направление влево, у РК вправо.
     inlet = view(split[0] + [0, pitch])
-    upstream, downstream = blade_sheet_coordinates(directions, row) * [[-1], [1]]
+    upstream, downstream = flow_rays(angles, rotor)
     side = -handedness
     reference = np.pi if side == -1 else 0.0
     sheet.line(inlet, inlet + [25 * side, 0])
     sheet.line(inlet, inlet + 26 * upstream)
     mark, angle = sheet.angle(inlet, 19, upstream, reference, layer="PROFILE_DIMS")
-    inlet_label = "β₁л" if rotor else "α₀л"
+    inlet_label = "β₁" if rotor else "α₀"
     if rotor:
         # Надпись над окружностями канала. Стрелка диаметра остаётся слева.
         elbow = np.array([mark[0] + 7, center[1] + scale * (high[1] - low[1]) / 2 + 5])
@@ -144,7 +144,7 @@ def draw_profile(sheet, profile, circle_data, center, row, scale, bounds, *, hub
     sheet.line(rear, rear + [45 * side, 0])
     sheet.line(rear, rear + 30 * downstream)
     sheet.line(rear, rear + 44 * chord / np.linalg.norm(chord), "CHORD")
-    outlet_label = "β₂л" if rotor else "α₁л"
+    outlet_label = "β₂" if rotor else "α₁"
     for radius, vector, label, dy in (
         (27, downstream, outlet_label, -3),
         (40, chord, "γ", -5),
@@ -356,6 +356,7 @@ def make_stage2_dxf(profiles, triangles, radial_sections, result, filename):
                 row,
                 scales[row],
                 bounds[profile_key],
+                angles=profile_flow_angles(profiles[profile_key], triangles, key, row),
                 hub=(j == 0),
             )
         draw_reduced_channels(sheet, circles, x, channel_y, j, channel_scale)

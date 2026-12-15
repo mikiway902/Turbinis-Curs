@@ -12,7 +12,9 @@ from tempfile import TemporaryDirectory
 import ezdxf
 import numpy as np
 
-from ..dxf.profiles import CAD_SECTIONS, CAD_VENETS, blade_sheet_coordinates, channel_samples
+from ..config import SUCTION_TANGENT_COUNT
+from ..dxf.guides import TANGENTS
+from ..dxf.profiles import CAD_SECTIONS, CAD_VENETS, blade_sheet_coordinates, channel_samples, velocity_angle
 from ..dxf.sheet import VELOCITY_SCALE
 from ..dxf.stage import add_reduced_channels
 from .runtime import kompas_session, load_sdk
@@ -302,6 +304,9 @@ class Source:
         self.rho = [mm(float(dims["СА2", key]["reaction"]), 3) for key in KEYS]
         self.add_construction()
 
+    def vector_angles(self, key, station):
+        return tuple(velocity_angle(self.velocity[key, station, name]) for name in ("C", "W"))
+
     def add_construction(self):
         """Достраиваем окружности и оси в памяти в координатах пар из файла деталей."""
         for col, (_, key, _) in enumerate(CAD_SECTIONS):
@@ -363,6 +368,24 @@ def profile_offset(source, idx):
     return np.array([CENTERS[col], PROFILE_Y[rotor]]) / 5 - center
 
 
+def pair_guides(source, idx):
+    """Отрезки в координатах DXF. Фронты касаются окружностей кромок обеих лопаток."""
+    main, other = source.group("SPLINE", "CAMBER", 2, idx)
+    step = other.control_points[0, 0] - main.control_points[0, 0]
+    le, te = source.group("CIRCLE", "PROFILE_EDGES", 2, idx)
+    # Входная окружность взята у основной лопатки, выходная — у соседней.
+    for circle, dx, sign in ((le, step, 1), (te, -step, -1)):
+        x, y, _ = circle.dxf.center
+        y += sign * circle.dxf.radius
+        left, right = sorted((x, x + dx))
+        yield np.array([[left - 1, y], [right + 1, y]])
+
+    if idx < len(CAD_VENETS):
+        # У втулки в DXF уже выбраны правый профиль СА2 и левый РК2.
+        for line in source.group("LINE", TANGENTS, SUCTION_TANGENT_COUNT + 4, idx, len(CAD_VENETS)):
+            yield np.array([line.dxf.start, line.dxf.end])[:, :2]
+
+
 def draw_pair(a, source, col, rotor):
     idx = 2 * col + rotor
     cy = PROFILE_Y[rotor]
@@ -388,6 +411,8 @@ def draw_pair(a, source, col, rotor):
     normal = unit(chord[::-1]) * [1, -1] * (-1 if rotor else 1)
     gamma = math.degrees(math.atan2(-chord[1], abs(chord[0])))
     a.line(front, rear)
+    for segment in pair_guides(source, idx):
+        a.line(*paper(segment))
     a.dim(front, rear, (front + rear) / 2 + normal * 12, 0, "b", ind)
     a.dim(rear, tail, (rear + tail) / 2 - [0, 17 if rotor else 14], 1, "t", ind)
     le, te = source.group("CIRCLE", "PROFILE_EDGES", 2, idx)
@@ -400,19 +425,18 @@ def draw_pair(a, source, col, rotor):
     a.diameter(c1, r1, 55 if rotor else 106, 1 if rotor else -1, 17)
     a.diameter(c2, r2, 245 if rotor else 296, -1 if rotor else 1, 16)
 
-    # На профилях проставлены углы по металлу, в треугольниках — углы скоростей.
+    # Углы профилей и треугольников берём из одних и тех же векторов.
+    alpha1, beta1 = source.vector_angles(KEYS[col], "inlet")
     # Оба выходных размера имеют вершину в выходном конце средней линии.
     if rotor:
-        beta1 = float(row["β₁л, °"])
-        beta2 = float(row["β₂л, °"])
-        a.angle(inlet, 0, beta1, 18, [inlet[0] - 11, cy + 55], -1, "β", "1л." + ind)
-        a.angle(rear, -beta2, 0, 14, rear + [36, 10], 1, "β", "2л." + ind)
+        _, beta2 = source.vector_angles(KEYS[col], "outlet")
+        a.angle(inlet, 0, beta1, 18, [inlet[0] - 11, cy + 55], -1, "β", "1." + ind)
+        a.angle(rear, -beta2, 0, 14, rear + [36, 10], 1, "β", "2." + ind)
         a.angle(rear, -gamma, 0, 23, rear + [36, -12], 1, "γ", ind)
     else:
-        alpha0 = float(row["α₀л, °"])
-        alpha1 = float(row["α₁л, °"])
-        a.angle(inlet, 180 - alpha0, 180, 16, inlet + [8, 27], 1, "α", "0л." + ind)
-        a.angle(rear, 180, 180 + alpha1, 15, rear + [-23, 9], -1, "α", "1л." + ind)
+        alpha0 = float(row["α₀, °"])
+        a.angle(inlet, 180 - alpha0, 180, 16, inlet + [8, 27], 1, "α", "0." + ind)
+        a.angle(rear, 180, 180 + alpha1, 15, rear + [-23, 9], -1, "α", "1." + ind)
         a.angle(rear, 180, 180 + gamma, 25, rear + [-29, -14], -1, "γ", ind)
 
 
@@ -502,7 +526,7 @@ def draw_vectors(b, source):
                     side = 1 if dx > 0 or sym == "C" else -1
                     f = {"C": 0.74, "W": 0.72, "u": 0.5}[sym]
                 b.leader(shelf, x + (y - x) * f, side, sym, str(k), "=" + val + " м/с")
-            alpha, beta = [math.degrees(math.atan2(o[1] - p[1], abs(p[0] - o[0]))) for p in (C, W)]
+            alpha, beta = source.vector_angles(key, station)
             # Полки входных углов выносим выше линий векторов.
             if k == 1:
                 b.angle(o, 180, 180 + alpha, 58, o + [-81, 3], -1, "α", "1." + suffix, False)
@@ -606,10 +630,21 @@ def verify(app, path, source, sdk):
         curves = g.GetNurbses()
         if curves.GetCount() != 36:
             raise ValueError("Не все 36 кривых профилей переданы в КОМПАС")
-        lines, diameters, metal = [], [], []
+        segments = g.GetLineSegments()
+        segment_index = 0
+        lines, diameters, profile_angles = [], [], []
         for idx in range(6):
             col, rotor = divmod(idx, 2)
             offset = profile_offset(source, idx)
+            segment_index += 1  # Хорда
+            for expected in pair_guides(source, idx):
+                line = segments.GetLineSegment(segment_index)
+                near([[line.GetX1(), line.GetY1()], [line.GetX2(), line.GetY2()]], expected + offset)
+                if line.GetStyle() != 2:
+                    raise ValueError("Фронты и касательные должны быть тонкими линиями")
+                segment_index += 1
+            if rotor:
+                segment_index += 1  # Ось приведённого канала
             cambers = []
             for i, curve in enumerate(source.splines(idx)):
                 obj = curves.GetNurbs(6 * idx + i)
@@ -636,16 +671,19 @@ def verify(app, path, source, sdk):
             for tag, tangent in zip(tags, (other[0] - other[1], main[-1] - main[-2]), strict=True):
                 angle = math.degrees(math.atan2(abs(tangent[1]), sign * tangent[0]))
                 near(angle, float(row[tag]))
-            metal.extend(
+            tags = ("β₁, °", "β₂, °") if rotor else ("α₀, °", "α₁, °")
+            profile_angles.extend(
                 [
                     float(row[tags[0]]),
                     float(row[tags[1]]),
                     float(dims["gamma_deg"]),
                 ]
             )
+        if segment_index != segments.GetCount():
+            raise ValueError("Неверное количество линий построения на листе")
         check_dims(sdk, p.GetLineDimensions(), lines)
         check_dims(sdk, p.GetDiametralDimensions(), diameters)
-        check_dims(sdk, p.GetAngleDimensions(), metal, "ααγββγ" * 3)
+        check_dims(sdk, p.GetAngleDimensions(), profile_angles, "ααγββγ" * 3)
         check_dims(sdk, v.GetAngleDimensions(), source.flow_angles, "αβαβ" * 3)
     finally:
         document.Close(sdk.constants.kdDoNotSaveChanges)
@@ -670,7 +708,7 @@ def check_dims(sdk, collection, expected, symbols=""):
             raise ValueError("Размер без автоматического значения")
         check_line(sdk, text.GetPrefix(), index_height=DIM_INDEX_HEIGHT_MM)
         check_line(sdk, text.GetNominalText())
-        if symbols and not text.GetPrefix().GetStr().startswith(symbols[i] + "$"):
+        if symbols and ("л" in text.GetPrefix().GetStr() or not text.GetPrefix().GetStr().startswith(symbols[i] + "$")):
             raise ValueError("Допустимы только углы α, β и γ")
         # Точность подписи угла на чертеже 0,01°. CSV вершин и углов округляются отдельно.
         np.testing.assert_allclose(

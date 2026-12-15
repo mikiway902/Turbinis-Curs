@@ -12,7 +12,7 @@ from ..geometry.profiles import ukr_section_properties
 from .construction import ROW_TAGS
 from .guides import NORMALS, TANGENTS, pressure_normals, tangent_segments
 from .model import DrawingData
-from .profiles import CAD_VENETS, blade_sheet_coordinates, profile_metal_edges
+from .profiles import CAD_SECTIONS, CAD_VENETS, flow_rays, profile_flow_angles, blade_sheet_coordinates, profile_metal_edges
 
 
 def dxf_area(entities):
@@ -100,7 +100,7 @@ def sheet_cambers(space, count):
     return curves
 
 
-def check_angle_vertices(space, cambers):
+def check_angle_vertices(space, cambers, model):
     """Сверяем вершины дуг и направления лучей с геометрией, прочитанной из DXF."""
     arcs = list(space.query('ARC[layer=="PROFILE_DIMS"]'))
     chords = list(space.query('LINE[layer=="CHORD"]'))
@@ -133,8 +133,15 @@ def check_angle_vertices(space, cambers):
             atol=1e-8,
             err_msg="Привязка хорды к концам средней линии",
         )
-        # Для зажатого кубического сплайна концевые касательные задаёт контрольный многоугольник.
-        vectors = (neighbor[0] - neighbor[1], main[-1] - main[-2], chord)
+        j, key, _ = CAD_SECTIONS[i // 2]
+        row, _ = CAD_VENETS[i % 2]
+        profile = model.profiles[row, j]
+        angles = profile_flow_angles(profile, model.triangles, key, row)
+        # Интерполяция угла и вычисление из компонент скорости дают небольшое расхождение.
+        np.testing.assert_allclose(
+            angles, [profile["beta_in_flow"], profile["beta_out_actual_flow"]], atol=0.005, rtol=0
+        )
+        vectors = (*flow_rays(angles, row == "РК2"), chord)
         for arc, vertex, v in zip(
             arcs[3 * i : 3 * i + 3], (neighbor[0], main[-1], main[-1]), vectors, strict=True
         ):
@@ -148,7 +155,7 @@ def check_angle_vertices(space, cambers):
                 v / np.linalg.norm(v),
                 rtol=0.0,
                 atol=1e-8,
-                err_msg="Луч угла не совпадает с касательной или хордой",
+                err_msg="Луч угла не совпадает с направлением потока или хордой",
             )
     np.testing.assert_allclose(errors, 0.0, rtol=0.0, atol=1e-8, err_msg="Вершины углов вне кромок")
     return errors
@@ -190,7 +197,7 @@ def check_cad(model: DrawingData):
         elif path.stem in ("stage2_axial_A0", "02_blisk_A1"):
             curves = sheet_cambers(space, 12 if path.stem == "stage2_axial_A0" else 3)
             if path.stem == "stage2_axial_A0":
-                check_angle_vertices(space, curves)
+                check_angle_vertices(space, curves, model)
         counts = Counter(e.dxftype() for e in space)
         area = np.nan
         if path.parent == output.dxf / "Сечения":
