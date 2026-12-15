@@ -22,7 +22,9 @@ from modules.kompas.blades import (
     blade_counts,
     check_line,
     draw_channel,
+    mm,
     profile_labels,
+    rotor_chord_nominal,
     velocity_scale_label,
 )
 from modules.output.tables import sample_wall_for_table, write_coordinates
@@ -74,6 +76,14 @@ class DrawingTests(unittest.TestCase):
     def test_velocity_scale_in_paper_units(self):
         self.assertEqual(velocity_scale_label(1 / 4), "Масштаб 0,25 мм/(м/с)")
         self.assertEqual(velocity_scale_label(1 / 8), "Масштаб 0,125 мм/(м/с)")
+
+    def test_profile_dimensions_keep_automatic_nominal_when_possible(self):
+        self.assertIsNone(rotor_chord_nominal(19.24992467))
+        self.assertIsNone(rotor_chord_nominal(16.2 - 1e-12))
+        self.assertEqual(rotor_chord_nominal(15.86453819), "15,8")
+        self.assertEqual(rotor_chord_nominal(15.96836437), "15,9")
+        self.assertEqual(mm(13.01962, 1), "13")
+        self.assertEqual(mm(10.26209, 1), "10,3")
 
     def test_kompas_checks_font_of_labels_and_indices(self):
         sdk = SimpleNamespace(ITextFont=lambda item: item, constants=SimpleNamespace(ksTItLowerDeviation=5))

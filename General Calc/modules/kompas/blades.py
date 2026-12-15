@@ -133,11 +133,16 @@ class SheetView:
             fmt.GetPrefix().SetStr(main + "$s;" + sub + "$=")
         return self.sdk.IDimensionParams(obj)
 
-    def dim(self, a, b, p, mode, main, sub):
+    def dim(self, a, b, p, mode, main, sub, *, accuracy=1, nominal=None):
         obj = self.sy.GetLineDimensions().Add()
         self.coords(obj, **{"1": a, "2": b, "3": p})
         obj.SetOrientation(mode)
         params = self.label(obj, main, sub)
+        fmt = self.sdk.IDimensionText(obj)
+        fmt.SetAccuracy(accuracy)
+        if nominal is not None:
+            fmt.SetAutoNominalValue(False)
+            fmt.GetNominalText().SetStr(nominal)
         assign(params, TextType=0, ArrowType1=2, ArrowType2=2, ArrowPos=2, TextPos=0)
         commit(obj)
 
@@ -189,12 +194,13 @@ class SheetView:
         )
         commit(obj)
 
-    def leader(self, p, tip, side, main="", sub="", end=""):
+    def leader(self, p, tip, side, main="", sub="", end="", *, extra_tips=()):
         obj = self.sy.GetLeaders().Add(self.sdk.constants.ksDrLeader)
         obj.SetArrowType(2)
         br = self.sdk.IBranchs(obj)
         assign(br, X0=p[0] / self.scale, Y0=p[1] / self.scale)
-        br.AddBranchByPoint(-1, float(tip[0] / self.scale), float(tip[1] / self.scale))
+        for x, y in (tip, *extra_tips):
+            br.AddBranchByPoint(-1, float(x / self.scale), float(y / self.scale))
         l = self.sdk.ILeader(obj)
         l.SetShelfDirection(side)
         if main:
@@ -257,7 +263,20 @@ def read_csv(path):
 
 
 def mm(x, n=2):
+    if n == 0:
+        return f"{x:.0f}"
     return f"{x:.{n}f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def lower_tenth(length):
+    """Десятые без округления вверх, с учётом погрешности пересчёта масштаба."""
+    return math.floor(length * 10 + 1e-9) / 10
+
+
+def rotor_chord_nominal(length):
+    """Ручной лист оставляет нижнюю десятую. В остальных случаях работает авторазмер."""
+    label = mm(lower_tenth(length), 1)
+    return label if label != mm(length, 1) else None
 
 
 def blade_counts(checks):
@@ -413,7 +432,8 @@ def draw_pair(a, source, col, rotor):
     a.line(front, rear)
     for segment in pair_guides(source, idx):
         a.line(*paper(segment))
-    a.dim(front, rear, (front + rear) / 2 + normal * 12, 0, "b", ind)
+    nominal = rotor_chord_nominal(np.linalg.norm(chord) / a.scale) if rotor else None
+    a.dim(front, rear, (front + rear) / 2 + normal * 12, 0, "b", ind, nominal=nominal)
     a.dim(rear, tail, (rear + tail) / 2 - [0, 17 if rotor else 14], 1, "t", ind)
     le, te = source.group("CIRCLE", "PROFILE_EDGES", 2, idx)
     c1, c2 = paper(le.dxf.center), paper(te.dxf.center)
@@ -704,7 +724,14 @@ def check_dims(sdk, collection, expected, symbols=""):
         get_item = collection.GetDiametralDimension
     for i, value in enumerate(expected):
         text = sdk.IDimensionText(get_item(i))
-        if not text.IsAutoNominalValue():
+        nominal = None
+        if isinstance(collection, sdk.ILineDimensions):
+            if i % 6 == 3:  # b, t, bа сначала СА, затем РК.
+                nominal = rotor_chord_nominal(value)
+            label = nominal or mm(value, 1)
+            if text.GetNominalText().GetStr() != label:
+                raise ValueError(f"Изменилась подпись линейного размера {i + 1}, ожидается {label}")
+        if nominal is None and not text.IsAutoNominalValue():
             raise ValueError("Размер без автоматического значения")
         check_line(sdk, text.GetPrefix(), index_height=DIM_INDEX_HEIGHT_MM)
         check_line(sdk, text.GetNominalText())

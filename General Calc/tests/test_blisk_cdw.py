@@ -16,6 +16,9 @@ from modules.kompas.blisk import (
     MODEL,
     detail_centers,
     export_sheet,
+    hole_label,
+    lower_tenth,
+    mm,
     read_cambers,
     requirement_lines,
     stamp_fields,
@@ -43,22 +46,30 @@ class BliskDrawingTests(unittest.TestCase):
     def test_requirements_keep_indents_and_follow_wheel(self):
         wheel = SimpleNamespace(blades=59, holes=range(8), pitch=42.5)
         rows = requirement_lines(wheel)
-        self.assertEqual(len(rows), 13)
-        self.assertEqual([s[:2] for s in rows if not s.startswith("      ")], [f"{i}." for i in range(1, 9)])
+        self.assertEqual(len(rows), 10)
+        self.assertEqual([s[:2] for s in rows if not s.startswith("      ")], [f"{i}." for i in range(1, 7)])
+        self.assertEqual(rows[0], "1.*   Размеры для справок.")
         self.assertEqual(rows[1], "2.   Число лопаток 59. Угловой шаг 6,1017°.")
-        self.assertEqual(rows[4], "      по окружности диаметром 85 мм.")
-        wheel.blades, wheel.holes, wheel.pitch = 60, range(10), 43.0
+        self.assertEqual(rows[2:4], ["3.   В таблице R — расстояние от оси колеса", "      до плоскости сечения пера."])
+        self.assertNotIn("отверст", " ".join(rows))
+        wheel.blades = 60
         rows = requirement_lines(wheel)
         self.assertEqual(rows[1], "2.   Число лопаток 60. Угловой шаг 6°.")
-        self.assertEqual(rows[3], "4.   10 отверстий расположены равномерно")
-        self.assertEqual(rows[4], "      по окружности диаметром 86 мм.")
 
     def test_requirements_for_solid_hub(self):
         rows = requirement_lines(SimpleNamespace(blades=59, holes=np.empty((0, 2))))
-        self.assertEqual(len(rows), 11)
-        self.assertNotIn("отверст", " ".join(rows))
-        self.assertEqual([s[:2] for s in rows if not s.startswith("      ")], [f"{i}." for i in range(1, 8)])
-        self.assertEqual(rows[3], "4.   В таблице R — расстояние от оси колеса")
+        self.assertEqual(rows, requirement_lines(SimpleNamespace(blades=59, holes=range(8))))
+
+    def test_hole_callout_follows_model(self):
+        self.assertEqual(hole_label(SimpleNamespace(holes=range(8), hole_radius=3)), "8 отв. ⌀6 H7*")
+        self.assertEqual(hole_label(SimpleNamespace(holes=range(10), hole_radius=3.25)), "10 отв. ⌀6,5 H7*")
+
+    def test_axial_dimensions_display(self):
+        self.assertEqual(mm(29.77484413, 0), "30")
+        self.assertEqual(mm(19.76587814, 0), "20")
+        self.assertEqual(mm(lower_tenth(215.776), 1), "215,7")
+        self.assertEqual(mm(lower_tenth(57.656852), 1), "57,6")
+        self.assertEqual(mm(196.49, 1), "196,5")
 
     def test_quarter_circle_rational_spline(self):
         arc = Wall(
