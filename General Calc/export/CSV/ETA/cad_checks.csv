@@ -1,0 +1,36 @@
+﻿file,entities,area_mm2,splines,arcs,units,errors
+DXF/Основной/ETA/02_blisk_A1.dxf,770,,9,0,mm,0
+DXF/Основной/ETA/03_longitudinal_A0.dxf,1324,,0,0,mm,0
+DXF/Основной/ETA/04_transverse_A0.dxf,1566,,0,36,mm,0
+DXF/Основной/ETA/1to1RESULT Профилирование СА2 и РК2.dxf,236,,40,80,mm,0
+DXF/Основной/ETA/profiles/RK2_middle.dxf,3,,3,0,mm,0
+DXF/Основной/ETA/profiles/RK2_root.dxf,3,,3,0,mm,0
+DXF/Основной/ETA/profiles/RK2_tip.dxf,3,,3,0,mm,0
+DXF/Основной/ETA/profiles/SA2_middle.dxf,3,,3,0,mm,0
+DXF/Основной/ETA/profiles/SA2_root.dxf,3,,3,0,mm,0
+DXF/Основной/ETA/profiles/SA2_tip.dxf,3,,3,0,mm,0
+DXF/Основной/ETA/stage2_axial_A0.dxf,738,,36,78,mm,0
+DXF/Основной/ETA/stage2_profiles_channels.dxf,124,,36,0,mm,0
+DXF/Основной/ETA/stage2_velocity_common_origin.dxf,81,,0,0,mm,0
+DXF/Основной/ETA/stage2_velocity_triangles.dxf,42,,0,0,mm,0
+DXF/Основной/ETA/Проточная часть/meridional_2d.dxf,12,,0,0,mm,0
+DXF/Основной/ETA/Сечения/RK1_0.dxf,5,34.81217414671657,1,4,mm,0
+DXF/Основной/ETA/Сечения/RK1_1.dxf,5,30.46065198151735,1,4,mm,0
+DXF/Основной/ETA/Сечения/RK1_2.dxf,5,26.109129902813315,1,4,mm,0
+DXF/Основной/ETA/Сечения/RK1_3.dxf,5,21.757607884432126,1,4,mm,0
+DXF/Основной/ETA/Сечения/RK1_4.dxf,5,17.406085909774134,1,4,mm,0
+DXF/Основной/ETA/Сечения/RK2_0.dxf,309,33.41955544250973,59,236,mm,0
+DXF/Основной/ETA/Сечения/RK2_1.dxf,5,29.242110610994807,1,4,mm,0
+DXF/Основной/ETA/Сечения/RK2_2.dxf,5,25.064665884153385,1,4,mm,0
+DXF/Основной/ETA/Сечения/RK2_3.dxf,5,20.887221250315214,1,4,mm,0
+DXF/Основной/ETA/Сечения/RK2_4.dxf,5,16.709776690717725,1,4,mm,0
+DXF/Основной/ETA/Сечения/SA1_0.dxf,5,84.37182326360073,1,4,mm,0
+DXF/Основной/ETA/Сечения/SA1_1.dxf,5,79.54454959278749,1,4,mm,0
+DXF/Основной/ETA/Сечения/SA1_2.dxf,5,80.89102422138323,1,4,mm,0
+DXF/Основной/ETA/Сечения/SA1_3.dxf,5,81.71773893608136,1,4,mm,0
+DXF/Основной/ETA/Сечения/SA1_4.dxf,5,82.64979506457045,1,4,mm,0
+DXF/Основной/ETA/Сечения/SA2_0.dxf,249,32.6378994830894,47,188,mm,0
+DXF/Основной/ETA/Сечения/SA2_1.dxf,5,32.28124208411252,1,4,mm,0
+DXF/Основной/ETA/Сечения/SA2_2.dxf,5,31.35835506716993,1,4,mm,0
+DXF/Основной/ETA/Сечения/SA2_3.dxf,5,30.381222317469224,1,4,mm,0
+DXF/Основной/ETA/Сечения/SA2_4.dxf,5,29.061695279032932,1,4,mm,0

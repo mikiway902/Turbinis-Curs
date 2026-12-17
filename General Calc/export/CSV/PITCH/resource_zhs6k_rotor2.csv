@@ -1,0 +1,2 @@
+﻿rotor,material,density_kg_m3,T_bound_C,reference_T_C,life_h,sigma_normal_max_MPa,reference_sigma_MPa,reference_margin,source,source_url,status
+2,"ЖС6К, равноосное литьё",8160,737.04687722,800,1000,167.32904279,380,2.270974564,"А. Ф. Белов и др., «Строение и свойства авиационных материалов», раздел о длительной прочности, рис. 99",https://djvu.online/file/VFveSPQ4Ogpea,Табличная точка при 800 °C на 1000 ч.

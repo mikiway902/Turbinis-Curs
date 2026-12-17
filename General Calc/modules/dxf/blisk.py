@@ -96,7 +96,7 @@ def sheet_two(model: DrawingData):
     b = model.blades[2]
     label(s, 188, 550, "Блиск второй ступени", 10)
     o = np.array([176, 400])
-    style_sheet_camber(s.doc, full_size=False)  # Сечения пера увеличены в 10 раз.
+    style_sheet_camber(s.doc, full_size=False)
     face_view(model, s, o, 1, 2)
     for v in np.eye(2) * 127:
         s.line(o - v, o + v, "AXIS")
@@ -133,6 +133,9 @@ def sheet_two(model: DrawingData):
         label(s, 403, y - 1.6, roman, 4)
     label(s, 642, 550, "Построение сечений пера", 8)
     edge_data = [["Сечение", "r", "R1", "X1", "Y1", "R2", "X2", "Y2"]]
+    # Между осями 103 мм. Для высоких сечений оставляем место под подписи и таблицу.
+    extent = model.coordinates.iloc[:, 1::2].abs().max()
+    section_scale = 5 if extent.max() * 10 > 100 or extent.iloc[-2:].max() * 10 > 73 else 10
     for j, roman, y in [(4, "I", 483), (2, "II", 380), (0, "III", 277)]:
         p = model.profiles["РК2", j]
         center, _ = _book_max_inscribed_circle(p["polygon"], 5e-8)
@@ -142,7 +145,7 @@ def sheet_two(model: DrawingData):
         c1, c2 = c1 - 1000 * center, c2 - 1000 * center
         edge_data.append([roman] + [mm(v, 3) for v in (p["radius"] * 1000, r1, *c1, r2, *c2)])
         origin = np.array([609, y])
-        view = lambda xy: origin + 10 * (xy - center * 1000)
+        view = lambda xy: origin + section_scale * (xy - center * 1000)
         draw_blade_splines(s.msp, walls, camber, view)
         s.line(origin - [100, 0], origin + [140, 0], "AXIS")
         s.line(origin - [0, 46], origin + [0, 42], "AXIS")
@@ -151,11 +154,11 @@ def sheet_two(model: DrawingData):
         label(s, 497, y - 2, roman + "–" + roman, 5)
         for c in [c1, c2]:
             for v in np.eye(2) * 4:
-                s.line(origin + 10 * c - v, origin + 10 * c + v, "AXIS")
+                s.line(origin + section_scale * c - v, origin + section_scale * c + v, "AXIS")
         for side in range(2):
             pts = model.coordinates.iloc[:, (4 - j) * 2 + 2 * side : (4 - j) * 2 + 2 * side + 2].to_numpy()
             for xy in pts:
-                s.circle(origin + 10 * xy, 0.75, "DIM")
+                s.circle(origin + section_scale * xy, 0.75, "DIM")
     label(s, 646, 202, "Центры и радиусы кромок, мм", 5)
     grid_table(s, 485, 192, edge_data, [44, 47, 38, 43, 43, 38, 43, 43], 10, 3.8)
     for col, name in enumerate(("Спинка", "Корытце")):
@@ -166,7 +169,7 @@ def sheet_two(model: DrawingData):
         grid_table(s, 42, 223 - col * 101, rows, [19] + [42] * 6, 7.3, 3.2)
     for k, line in enumerate(
         [
-            "Сечения показаны в масштабе 10:1. Начало координат каждой",
+            f"Сечения показаны в масштабе {section_scale}:1. Начало координат каждой",
             "таблицы — центр наибольшей вписанной окружности профиля.",
             "Ось X направлена вдоль потока, ось Y — по окружности.",
             "Перо и диск отлиты за одно целое из ЖС6У. Пазы отсутствуют.",

@@ -1,0 +1,36 @@
+﻿file,entities,area_mm2,splines,arcs,units,errors
+DXF/Основной/PITCH/02_blisk_A1.dxf,738,,9,0,mm,0
+DXF/Основной/PITCH/03_longitudinal_A0.dxf,1323,,0,0,mm,0
+DXF/Основной/PITCH/04_transverse_A0.dxf,1412,,0,36,mm,0
+DXF/Основной/PITCH/1to1RESULT Профилирование СА2 и РК2.dxf,236,,40,80,mm,0
+DXF/Основной/PITCH/profiles/RK2_middle.dxf,3,,3,0,mm,0
+DXF/Основной/PITCH/profiles/RK2_root.dxf,3,,3,0,mm,0
+DXF/Основной/PITCH/profiles/RK2_tip.dxf,3,,3,0,mm,0
+DXF/Основной/PITCH/profiles/SA2_middle.dxf,3,,3,0,mm,0
+DXF/Основной/PITCH/profiles/SA2_root.dxf,3,,3,0,mm,0
+DXF/Основной/PITCH/profiles/SA2_tip.dxf,3,,3,0,mm,0
+DXF/Основной/PITCH/stage2_axial_A0.dxf,738,,36,78,mm,0
+DXF/Основной/PITCH/stage2_profiles_channels.dxf,124,,36,0,mm,0
+DXF/Основной/PITCH/stage2_velocity_common_origin.dxf,81,,0,0,mm,0
+DXF/Основной/PITCH/stage2_velocity_triangles.dxf,42,,0,0,mm,0
+DXF/Основной/PITCH/Проточная часть/meridional_2d.dxf,12,,0,0,mm,0
+DXF/Основной/PITCH/Сечения/RK1_0.dxf,5,34.81217366721426,1,4,mm,0
+DXF/Основной/PITCH/Сечения/RK1_1.dxf,5,30.46065155799384,1,4,mm,0
+DXF/Основной/PITCH/Сечения/RK1_2.dxf,5,26.10912952748557,1,4,mm,0
+DXF/Основной/PITCH/Сечения/RK1_3.dxf,5,21.75760755077124,1,4,mm,0
+DXF/Основной/PITCH/Сечения/RK1_4.dxf,5,17.406085613694543,1,4,mm,0
+DXF/Основной/PITCH/Сечения/RK2_0.dxf,229,33.41955484041298,43,172,mm,0
+DXF/Основной/PITCH/Сечения/RK2_1.dxf,5,29.24211002156511,1,4,mm,0
+DXF/Основной/PITCH/Сечения/RK2_2.dxf,5,25.064665320100048,1,4,mm,0
+DXF/Основной/PITCH/Сечения/RK2_3.dxf,5,20.88722073439701,1,4,mm,0
+DXF/Основной/PITCH/Сечения/RK2_4.dxf,5,16.70977631151912,1,4,mm,0
+DXF/Основной/PITCH/Сечения/SA1_0.dxf,5,89.47286222150713,1,4,mm,0
+DXF/Основной/PITCH/Сечения/SA1_1.dxf,5,84.42363033864397,1,4,mm,0
+DXF/Основной/PITCH/Сечения/SA1_2.dxf,5,85.4461506620918,1,4,mm,0
+DXF/Основной/PITCH/Сечения/SA1_3.dxf,5,85.77707342190661,1,4,mm,0
+DXF/Основной/PITCH/Сечения/SA1_4.dxf,5,86.03765265588902,1,4,mm,0
+DXF/Основной/PITCH/Сечения/SA2_0.dxf,199,40.12144351181024,37,148,mm,0
+DXF/Основной/PITCH/Сечения/SA2_1.dxf,5,40.64034539628976,1,4,mm,0
+DXF/Основной/PITCH/Сечения/SA2_2.dxf,5,40.12081200269481,1,4,mm,0
+DXF/Основной/PITCH/Сечения/SA2_3.dxf,5,39.30554939301561,1,4,mm,0
+DXF/Основной/PITCH/Сечения/SA2_4.dxf,5,37.629372042798636,1,4,mm,0

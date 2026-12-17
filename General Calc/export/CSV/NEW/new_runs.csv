@@ -1,0 +1,7 @@
+﻿script,exit_code,outside
+cycle/test_formulas.py,0,0
+turbine/test_design.py,0,0
+turbine/test_stage_loading.py,0,0
+turbine/test_vinogradov_book.py,0,0
+cycle/calculate.py,0,0
+turbine/calculate.py,1,9

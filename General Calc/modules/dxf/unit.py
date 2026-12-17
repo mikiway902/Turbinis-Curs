@@ -10,6 +10,7 @@ from .model import DrawingData
 from .profiles import (
     CAD_SECTIONS,
     CAD_VENETS,
+    common_velocity_vertices,
     draw_blade_splines,
     edge_chord,
     split_profile,
@@ -65,7 +66,7 @@ def unit_thickness_circle(p):
     return 1000 * center, 1000 * radius
 
 
-def unit_profile(s, p, circles, x, y, row, *, angles, hub):
+def unit_profile(s, p, circles, x, y, row, *, angles, hub, compact=False):
     """Пара в масштабе 1:1. Отступы выносок и высота текста заданы на бумаге в мм."""
     bounds = profile_sheet_bounds(p, circles, row)
     view, split = profile_view(s, p, circles, (x, y), row, 1.0, bounds, hub=hub)
@@ -144,7 +145,7 @@ def unit_profile(s, p, circles, x, y, row, *, angles, hub):
     s.arrow(*throat, "PROFILE_DIMS", size=0.75, both=True, filled=True)
     callout(
         throat.mean(axis=0),
-        (x - side * 31, bottom[1] - 10),
+        (x - side * (26 if compact else 31), bottom[1] - 10),
         "⌀" + mm(np.linalg.norm(throat[1] - throat[0])),
         -side,
         arrow=True,
@@ -165,13 +166,15 @@ def unit_profile(s, p, circles, x, y, row, *, angles, hub):
     s.line(rear, rear + [20 * side, 0.0])
     s.line(rear, rear + 13 * downstream)
     s.line(rear, rear + 20 * along, "CHORD")
+    leader = (31 if compact else 34) if rotor else 36
+    angle_offset = -6.0 if rotor else (-4.2 if compact else -2.6)
     for radius, vector, name, dy in (
-        (10.0, downstream, "β₂" if rotor else "α₁", -6.0 if rotor else -2.6),
+        (10.0, downstream, "β₂" if rotor else "α₁", angle_offset),
         (18.0, along, "γ", -19.0),
     ):
         mark, angle = s.angle(rear, radius, vector, reference, layer="PROFILE_DIMS")
         callout(
-            mark, (x + side * (34 if rotor else 36), bottom[1] + dy), name + "=" + mm(angle, 1) + "°", side
+            mark, (x + side * leader, bottom[1] + dy), name + "=" + mm(angle, 1) + "°", side
         )
     return 2 * r_max
 
@@ -184,12 +187,23 @@ def unit_stage(model: DrawingData):
     circles = {
         (row, j): stage2_circles(model.profiles[row, j]) for row, _ in CAD_VENETS for j, _, _ in CAD_SECTIONS
     }
-    label(s, 199, 804, f"Сопловой аппарат (Zса = {model.profiles['СА2', 0]['Z']})", 10)
-    label(s, 199, 580, f"Рабочее колесо (Zрк = {model.profiles['РК2', 0]['Z']})", 10)
-    label(s, 776, 809, "Треугольники скоростей РК2     /     1 мм = 1 м/с", 10)
-    s.line((373, 63), (373, 825), "GRID")
-    for v in (795, 549, 303):
-        s.line((373, v), (1172, v), "GRID")
+    # При масштабе 1 мм на 1 м/с перестраиваем сетку под габарит треугольников.
+    pairs = [
+        np.vstack([common_velocity_vertices(model.triangles[key, k]) for k in ("inlet", "outlet")])
+        for _, key, _ in CAD_SECTIONS
+    ]
+    wide = max(np.ptp(pair[:, 0]) for pair in pairs) > 798
+    tall = max(-pair[:, 1].min() for pair in pairs) > 227
+    border, mid, center = (288, 157, 730) if wide else (373, 199, 773)
+    columns = (76, 157, 238) if wide else (86, 199, 312)
+    levels = (787, 531, 289) if tall else (784, 538, 292)
+    rules = (795, 538, 296) if tall else (795, 549, 303)
+    label(s, mid, 804, f"Сопловой аппарат (Zса = {model.profiles['СА2', 0]['Z']})", 10)
+    label(s, mid, 580, f"Рабочее колесо (Zрк = {model.profiles['РК2', 0]['Z']})", 10)
+    label(s, center, 809, "Треугольники скоростей РК2     /     1 мм = 1 м/с", 10)
+    s.line((border, 63), (border, 825), "GRID")
+    for v in rules:
+        s.line((border, v), (1172, v), "GRID")
     s.line((31, 63), (1172, 63), "GRID")
 
     # Три колонки соответствуют тем же сечениям, что и три ряда треугольников справа.
@@ -209,7 +223,7 @@ def unit_stage(model: DrawingData):
         ["Угол установки, °"],
         ["Угол горла, °"],
     ]
-    for (j, key, _), name, x, v in zip(CAD_SECTIONS, names, (86, 199, 312), (784, 538, 292), strict=True):
+    for (j, key, _), name, x, v in zip(CAD_SECTIONS, names, columns, levels, strict=True):
         rho = local_stage_reaction(
             model.state["stages"][1], model.state["cfg"], model.radials[1]["sections"].iloc[j]
         )
@@ -219,7 +233,10 @@ def unit_stage(model: DrawingData):
         for (row, _), y in zip(CAD_VENETS, (681.0, 496.0), strict=True):
             p = model.profiles[row, j]
             angles = profile_flow_angles(p, model.triangles, key, row)
-            d_max = unit_profile(s, p, circles[row, j], x, y, row, angles=angles, hub=(j == 0))
+            view_x = x + (2 if row == "СА2" else -2) if wide else x
+            d_max = unit_profile(
+                s, p, circles[row, j], view_x, y, row, angles=angles, hub=(j == 0), compact=wide
+            )
             data[0].append(row)
             chord_mm, gamma = edge_chord(profile_metal_edges(p)[0])
             values = (
@@ -238,20 +255,22 @@ def unit_stage(model: DrawingData):
             for line, value in zip(data[1:], values, strict=True):
                 line.append(mm(value, 3))
         draw_reduced_channels(s, circles, x, 371, j, 1.0, compact=True)
-        s.text(name, (398, v - 21), 6.5)
+        s.text(name, (border + 25, v - 21), 6.5)
         draw_velocity_pair(
-            s, model.triangles[key, "inlet"], model.triangles[key, "outlet"], 773, y=v, scale=1.0
+            s, model.triangles[key, "inlet"], model.triangles[key, "outlet"], center, y=v, scale=1.0
         )
 
-    label(s, 199, 280, "Параметры профилей", 7)
+    label(s, mid, 280, "Параметры профилей", 7)
     # Каждая пара столбцов относится к одному радиальному сечению.
-    s.line((37, 264), (361, 264), "FRAME")
-    for edge in (37, 109, 193, 277, 361):
+    first, slot = (60, 30) if wide else (72, 42)
+    edges = [37] + [37 + first + slot * k for k in (0, 2, 4, 6)]
+    s.line((37, 264), (edges[-1], 264), "FRAME")
+    for edge in edges:
         s.line((edge, 251), (edge, 264), "GRID")
-    label(s, 73, 255.5, "Сечение", 4.2)
-    for x, name in zip((151, 235, 319), names, strict=True):
-        label(s, x, 255.5, name, 4.2)
-    grid_table(s, 37, 251, data, [72] + 6 * [42], 12, 3.8)
+    label(s, 37 + first / 2, 255.5, "Сечение", 4.2)
+    for left, name in zip(edges[1:-1], names, strict=True):
+        label(s, left + slot, 255.5, name, 4.2)
+    grid_table(s, 37, 251, data, [first] + 6 * [slot], 12, 3.8)
     s.text("Размеры в мм. Углы отсчитаны от окружного направления.", (159, 43), 4.4)
     s.text("Хорда b и угол γ даны по концам средней линии.", (159, 31), 4.4)
     s.text("Поток направлен сверху вниз. Профили рабочего колеса показаны зеркально.", (159, 19), 4.4)

@@ -11,13 +11,18 @@ from ..mechanics.disks import disk_shape
 class ExportPaths:
     """Сначала формат файла, затем комплект чертежей или отдельный расчётный вариант."""
 
-    def __init__(self, root, variant):
+    def __init__(self, root, variant, *, case=None):
         self.root = Path(root)
+        if case is not None and (not case or case in (".", "..") or Path(case).name != case):
+            raise ValueError("Для варианта требуется имя одной вложенной папки")
+        self.case = case
 
         def directory(ext):
             path = self.root / ext
             if ext in ("DXF", "PDF", "JPEG") or variant not in ("Основной", "1TO1"):
                 path /= variant
+            if case:
+                path /= case
             path.mkdir(parents=True, exist_ok=True)
             return path
 

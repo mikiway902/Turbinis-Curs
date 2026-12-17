@@ -1,0 +1,2 @@
+OK test_stage_loading
+(StageLoading(name='РК1', L_kj_kg=224.026, u_m_s=344.34090499777255, H0_kj_kg=248.91777777777776, reaction=0.0, phi=0.97, required_c1u_m_s=650.5936319167458, max_c1_m_s=684.4073890762885, max_L_kj_kg=235.66945974169184, L_over_u2=1.8893881687421201, passed=True), StageLoading(name='РК2', L_kj_kg=183.29399999999998, u_m_s=310.0, H0_kj_kg=215.26115729878288, reaction=0.0, phi=0.97, required_c1u_m_s=591.2709677419354, max_c1_m_s=636.4577329287857, max_L_kj_kg=197.3018972079236, L_over_u2=1.9073257023933399, passed=True))

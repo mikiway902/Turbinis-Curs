@@ -185,7 +185,9 @@ def check_cad(model: DrawingData):
         raise ValueError("Неполный комплект")
     report = []
     areas = {}
-    for path in sorted(output.dxf.rglob("*.dxf")):
+    # В соседних подкаталогах могут лежать отдельные расчётные варианты.
+    folders = ("", "Сечения", "profiles", "Проточная часть")
+    for path in sorted(p for folder in folders for p in (output.dxf / folder).glob("*.dxf")):
         doc = ezdxf.readfile(path)
         space = doc.modelspace()
         result = doc.audit()

@@ -351,11 +351,11 @@ def select_book_blade_counts(profiles):
     return selected, quality, taper, counts
 
 
-def measure_vinogradov_section(candidate, original):
+def measure_vinogradov_section(candidate, original, *, walls=analytic_walls):
 
     spec = candidate.spec
     tolerance = spec.axial_width_m / 160**2
-    suction, pressure = analytic_walls(candidate, tolerance)
+    suction, pressure = walls(candidate, tolerance)
     if any((np.diff(side[:, 0]) < -1e-12).any() for side in (suction, pressure)):
         raise ValueError("Поверхность выходит за осевые границы построения")
     polygon = np.vstack((suction, pressure[-2::-1]))
@@ -394,7 +394,7 @@ def measure_vinogradov_section(candidate, original):
     np.testing.assert_allclose(profile["throat_angle_deg"], candidate.angle, atol=1e-9, rtol=0.0)
     # Точная площадь из интегралов по кривым. Для моментов и выгрузки сгущаем сетку.
     profile["area"] = candidate.area
-    dense_su, dense_pr = analytic_walls(candidate, tolerance / 256)
+    dense_su, dense_pr = walls(candidate, tolerance / 256)
     profile["polygon"] = np.vstack((dense_su, dense_pr[-2::-1]))
     np.testing.assert_allclose(
         ukr_section_properties(profile["polygon"])["F"], candidate.area, atol=0.0, rtol=2e-6

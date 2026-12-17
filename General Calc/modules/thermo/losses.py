@@ -16,7 +16,7 @@ LOSS_MODEL = {
 }
 
 
-def cascade_loss_review(result, radials, channel, profiles):
+def cascade_loss_review(result, radials, channel, profiles, *, manual_cascade=False):
     """Потери трения + кромочные + концевые. Зазор/диск уже учтены ядром и не прибавляются повторно."""
     inputs = cascade_inputs(result, radials, channel)
     rows = []
@@ -38,6 +38,13 @@ def cascade_loss_review(result, radials, channel, profiles):
             throat = pr["throat_m"]
             if throat <= 0 or pr["intersections"] or pr["self_intersection"]:
                 raise Bad(f"{name}/{j}: потери нельзя вычислять по перекрытому каналу")
+            if manual_cascade:
+                # Только для сопоставления с In[34] ручного расчёта СТ.
+                # Геометрию проверяем по контуру выше, в модели потерь используем эскизные оценки.
+                wetted = 2 * pr["chord"]
+                throat = pr["pitch"] * math.sin(math.radians(pr["beta_out_flow"]))
+                if throat <= 0:
+                    raise Bad(f"{name}/{j}: кинематическое горло должно быть положительным")
             Cf = 0.074 / Re**0.2
             friction = Cf * wetted / throat
             # Часть 2, с. 9 (8) для СА и с. 14 для РК.

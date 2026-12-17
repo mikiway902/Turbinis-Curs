@@ -1,0 +1,531 @@
+--- a/cycle/calculate.py
++++ b/cycle/calculate.py
+@@ -9,8 +9,15 @@
+ 
+ from __future__ import annotations
+ 
+-from constraints import check, pi_k_bounds
+-from formulas import (
++import sys
++from pathlib import Path
++from typing import NamedTuple
++
++if not __package__:
++    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++
++from cycle.constraints import check, pi_k_bounds
++from cycle.formulas import (
+     R_AIR_KJ,
+     compressor_state,
+     cp_air,
+@@ -30,7 +37,7 @@
+ P_A = 101300.0           # Па, нормальные условия, с. 10
+ PI_K = 5.0               # степень повышения давления
+ T_G = 1250.0             # K, температура газа перед турбиной
+-N_SHAFT = 110.0          # кВт, на валу до редуктора
++N_PROP = 110.0           # кВт, после редуктора
+ ETA_K = 0.80             # центробежный компрессор
+ ETA_T = 0.90             # по параметрам торможения
+ PHI_C = 0.95             # коэффициент скорости выходного сопла, с. 24
+@@ -45,6 +52,7 @@
+ T_FUEL = 288.0           # K, принято Tm = T0
+ ETA_M = 0.99             # множитель при Lт, с. 7
+ ETA_P = 0.98             # редуктор, с. 7
++N_SHAFT = N_PROP / ETA_P
+ G_UT = 0.005             # с. 22
+ G_OHL = 0.0              # неохлаждаемая турбина
+ C_T = 120.0              # м/с, вход в сопло
+@@ -58,6 +66,42 @@
+     ok, message = check(name, value)
+     prefix = "OK  " if ok else "ВНЕ "
+     print(f"{prefix}{text or message}")
++
++
++class CycleResult(NamedTuple):
++    comp: dict
++    pres: dict
++    fuel: dict
++    turb: dict
++    nozzle: dict
++    n_ud: float
++    g_v: float
++    g_air_combustor: float
++    g_m: float
++    g_t: float
++
++
++def calculate_cycle() -> CycleResult:
++    """Общий расчёт для CLI и подбора. Расход задан мощностью за редуктором."""
++    comp = compressor_state(T_A, PI_K, ETA_K)
++    pres = pressures(P_A, PI_K, SIGMA_IN, SIGMA_G, PI_C)
++    fuel = fuel_ratio(T_G, comp["T_k"], Q_RN, ETA_G, L0, T0, T_FUEL)
++    turb = turbine_state(
++        T_G, pres["p_g"], pres["p_t"], C_T, fuel["alpha"], ETA_T
++    )
++    nozzle = nozzle_state(
++        turb["T_t"], turb["T_t_star"], pres["p_t"], turb["p_t_star"],
++        P_A, C_T, PHI_C, fuel["alpha"],
++    )
++
++    n_ud = shaft_specific_power(
++        turb["L_t"], comp["L_k"], fuel["gm"], G_UT, G_OHL, ETA_M
++    )
++    g_v = N_SHAFT / n_ud
++    g_air_combustor = g_v * (1.0 - G_UT - G_OHL)
++    g_m = fuel["gm"] * g_air_combustor
++    g_t = (1.0 + fuel["gm"]) * g_air_combustor
++    return CycleResult(comp, pres, fuel, turb, nozzle, n_ud, g_v, g_air_combustor, g_m, g_t)
+ 
+ 
+ def main() -> None:
+@@ -70,29 +114,12 @@
+     print(f"  gут = {G_UT:g}; gохл = {G_OHL:g} (неохлаждаемая)")
+     print()
+ 
+-    comp = compressor_state(T_A, PI_K, ETA_K)
+-    pres = pressures(P_A, PI_K, SIGMA_IN, SIGMA_G, PI_C)
+-    fuel = fuel_ratio(T_G, comp["T_k"], Q_RN, ETA_G, L0, T0, T_FUEL)
+-    turb = turbine_state(
+-        T_G, pres["p_g"], pres["p_t"], C_T, fuel["alpha"], ETA_T
+-    )
+-    nozzle = nozzle_state(
+-        turb["T_t"], turb["T_t_star"], pres["p_t"], turb["p_t_star"],
+-        P_A, C_T, PHI_C, fuel["alpha"],
+-    )
+-
+-    n_ud = shaft_specific_power(
+-        turb["L_t"], comp["L_k"], fuel["gm"], G_UT, G_OHL, ETA_M
+-    )
++    comp, pres, fuel, turb, nozzle, n_ud, g_v, g_air_combustor, g_m, g_t = calculate_cycle()
+     n_v_ud = n_ud * ETA_P
+     r_ud = (
+         (1.0 + fuel["gm"]) * (1.0 - G_UT - G_OHL) + G_RETURN
+     ) * (nozzle["c_c"] - V_FLIGHT)
+     n_e_ud = n_v_ud + r_ud / BETA_V
+-    g_v = N_SHAFT / n_ud
+-    g_air_combustor = g_v * (1.0 - G_UT - G_OHL)
+-    g_m = fuel["gm"] * g_air_combustor
+-    g_t = (1.0 + fuel["gm"]) * g_air_combustor
+     n_prop = N_SHAFT * ETA_P
+     r_thrust = r_ud * g_v
+     n_e = n_prop + r_thrust / BETA_V
+@@ -115,8 +142,8 @@
+     print(f"  Hс = {nozzle['H_c']:.3f} кДж/кг; cс = {nozzle['c_c']:.2f} м/с")
+     print(f"  Tс = {nozzle['T_c']:.2f} K; π*с = {nozzle['pi_c_star']:.4f}")
+     print(f"  gm = {fuel['gm']:.6f}; α = {fuel['alpha']:.4f}")
+-    print(f"  cp_возд(T*к) = {fuel['cp_a']:.4f} кДж/(кг*K)")
+-    print(f"  cp_газ(T*г) = {fuel['cp_g']:.4f} кДж/(кг*K)")
++    print(f"  cp_возд ср(T0…T*к) = {fuel['cp_a']:.4f} кДж/(кг*K)")
++    print(f"  cp_газ ср(T0…T*г) = {fuel['cp_g']:.4f} кДж/(кг*K)")
+     print(f"  Nвал.уд = {n_ud:.2f} кДж/кг; Nвинт.уд = {n_v_ud:.2f} кДж/кг")
+     print(f"  Nэкв.уд = {n_e_ud:.2f} кДж/кг (по книге, с винтом)")
+     print(f"  Gв = {g_v:.4f} кг/с; Gв.г = {g_air_combustor:.4f} кг/с")
+--- a/cycle/formulas.py
++++ b/cycle/formulas.py
+@@ -84,8 +84,7 @@
+             0.0267 / alpha
+             + 0.26
+             + (0.0133 / alpha + 0.032) * (1.176e-3 * T - 0.88235)
+-            - 0.374e-2
+-            + 2.0 * (0.94e-2 / (alpha + 10.0))
++            - (0.374e-2 + 0.94e-2 / (alpha ** 2 + 10.0))
+             * (5.5556e-6 * T ** 2 - 1.3056e-2 * T + 6.67)
+         )
+     return c_kcal * KCAL_TO_KJ
+@@ -160,6 +159,24 @@
+     return {"p_in": p_in, "p_k": p_k, "p_g": p_g, "p_t": p_t}
+ 
+ 
++def mean_cp(cp, start: float, end: float, split: float) -> float:
++    """Средняя по интервалу cp, кДж/(кг·К). Узлы Гаусса внутри каждой ветви."""
++    if start == end:
++        return cp(start)
++    lo, hi = sorted((start, end))
++    cuts = [lo] + ([split] if lo < split < hi else []) + [hi]
++    total = 0.0
++    for a, b in zip(cuts, cuts[1:]):
++        # Дробление для NASA-9, для параболы газа достаточно одного отрезка.
++        n = math.ceil((b - a) / 50.0)
++        step = (b - a) / n
++        shift = step * math.sqrt(0.6) / 2
++        for i in range(n):
++            t = a + (i + 0.5) * step
++            total += step * (5*cp(t-shift) + 8*cp(t) + 5*cp(t+shift)) / 18
++    return total / (hi - lo)
++
++
+ def fuel_ratio(T_g: float, T_p: float, Q_rn: float, eta_g: float,
+                l0: float, T0: float = 288.0, T_fuel: float = 288.0,
+                cp_fuel: float = 0.0) -> dict:
+@@ -170,11 +187,11 @@
+     """
+     if T_g <= 0 or T_p <= 0 or Q_rn <= 0 or l0 <= 0:
+         raise ValueError("Invalid fuel input")
+-    cp_a = cp_air(T_p)
++    cp_a = mean_cp(cp_air, T0, T_p, 1000.)
+     gm = 1.0 / (3.0 * l0)
+     for _ in range(200):
+         alpha = 1.0 / (gm * l0)
+-        cp_g = cp_products(T_g, alpha)
++        cp_g = mean_cp(lambda t: cp_products(t, alpha), T0, T_g, 750.)
+         numerator = cp_g * T_g - cp_a * T_p - (cp_g - cp_a) * T0
+         denominator = Q_rn * eta_g - cp_g * (T_g - T0) + cp_fuel * (T_fuel - T0)
+         gm_new = numerator / denominator
+@@ -190,7 +207,7 @@
+     return {
+         "gm": gm,
+         "alpha": alpha,
+-        "cp_g": cp_products(T_g, alpha),
++        "cp_g": mean_cp(lambda t: cp_products(t, alpha), T0, T_g, 750.),
+         "cp_a": cp_a,
+     }
+ 
+--- a/cycle/test_formulas.py
++++ b/cycle/test_formulas.py
+@@ -4,6 +4,7 @@
+ 
+ import math
+ 
++from calculate import ETA_P, N_PROP, calculate_cycle
+ from constraints import pi_k_bounds
+ from formulas import (
+     compressor_state,
+@@ -39,6 +40,19 @@
+         raise AssertionError("Appendix 6 air limit deviates")
+ 
+ 
++def test_products() -> None:
++    # Независимая подстановка в обе ветви приложения 6, с. 57.
++    close(cp_products(749.999, 3.0), 1.1258839975791415, 1e-10)
++    close(cp_products(750.0, 3.0), 1.1257772729711142, 1e-10)
++    close(cp_products(1250.0, 3.0), 1.232716008457851, 1e-10)
++
++
++def test_balance() -> None:
++    result = calculate_cycle()
++    close(result.g_v * result.n_ud * ETA_P, N_PROP, 1e-10)
++    close(result.g_t, result.g_air_combustor + result.g_m, 1e-10)
++
++
+ def test_compressor() -> None:
+     idle = compressor_state(288.0, 1.0, 0.8)
+     close(idle["T_k"], 288.0, 1e-4)
+@@ -53,8 +67,11 @@
+ 
+ def test_fuel() -> None:
+     f = fuel_ratio(1250.0, 496.159, 43000.0, 0.98, 14.61, 288.0, 288.0)
+-    close(f["gm"], 0.022796, 1e-5)
+-    close(f["alpha"], 3.0026, 1e-3)
++    close(f["gm"], 0.02122832125, 1e-9)
++    close(f["alpha"], 3.224290271, 1e-8)
++    close(f["cp_g"], 1.12538572058, 1e-9)
++    close((1 + f["gm"]) * f["cp_g"] * (1250 - 288),
++          f["cp_a"] * (496.159 - 288) + f["gm"] * 43000 * 0.98, 1e-10)
+     close(f["alpha"] * f["gm"] * 14.61, 1.0, 1e-9)
+     if not 1.0 < f["alpha"]:
+         raise AssertionError("alpha must be > 1")
+@@ -64,9 +81,9 @@
+     p_g = 101300.0 * 0.99 * 5.0 * 0.97
+     p_t = 101300.0 * 1.03
+     st = turbine_state(1250.0, p_g, p_t, 120.0, 3.0026, 0.90)
+-    close(st["T_t"], 893.309, 1e-3)
+-    close(st["L_t"], 407.325, 1e-2)
+-    close(st["eta_blade"], 0.90218, 1e-4)
++    close(st["T_t"], 902.900072, 1e-3)
++    close(st["L_t"], 409.715054, 1e-2)
++    close(st["eta_blade"], 0.90214268, 1e-4)
+     close(st["eta_t_check"], 0.9, 1e-6)
+     if not st["p_t_star"] > p_t > 0:
+         raise AssertionError("Total pressure at turbine exit is not physical")
+@@ -87,10 +104,10 @@
+         st["T_t"], st["T_t_star"], p_t, st["p_t_star"],
+         101300.0, 120.0, 0.95, 3.0026,
+     )
+-    close(nz["H_c"], 7.551, 1e-2)
+-    close(nz["c_c"], 163.175, 1e-2)
+-    close(nz["T_c"], 887.909, 1e-2)
+-    close(nz["c_c_star"], 163.164, 1e-2)
++    close(nz["H_c"], 7.633099, 1e-2)
++    close(nz["c_c"], 163.62684, 1e-2)
++    close(nz["T_c"], 897.58055, 1e-2)
++    close(nz["c_c_star"], 163.613766, 1e-2)
+     if not nz["c_c"] > 120.0 > 0:
+         raise AssertionError("Nozzle exit velocity is not physical")
+     if not nz["T_c"] < st["T_t"]:
+@@ -134,6 +151,8 @@
+ def main() -> None:
+     tests = [
+         test_air,
++        test_products,
++        test_balance,
+         test_compressor,
+         test_fuel,
+         test_turbine,
+--- a/turbine/design.py
++++ b/turbine/design.py
+@@ -30,25 +30,22 @@
+     VINOGRADOV_PITCH_TARGET_RK,
+ )
+ 
+-# Вход из цикла; цикл не меняется.
+-G_T = 0.5608              # кг/с
+-ALPHA = 3.00257
+-R_GAS = 287.05
+-T_G = 1250.0
+-P_G = 486391.95
+-T_T = 893.309
+-P_T = 104339.0
+-C_T = 120.0
+-L_T = 407.32
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++from cycle.calculate import C_T, T_G, calculate_cycle
++from cycle.formulas import R_AIR as R_GAS, cp_products, k_products
++from kinematics import stage_loading
++
++PROJECT_RPM = 30700.0
++cycle = calculate_cycle()
++G_T = cycle.g_t
++pres, fuel, turb = cycle.pres, cycle.fuel, cycle.turb
++ALPHA = fuel["alpha"]
++P_G, P_T = pres["p_g"], pres["p_t"]
++T_T, T_T_STAR, L_T = turb["T_t"], turb["T_t_star"], turb["L_t"]
+ ETA_ST1 = 0.90
+ STAGE1_SHARE = 0.55       # Михальцев: 0.55...0.65; нижняя граница снижает u
+ STAGE_REACTION = (0.0, 0.0)  # пока лучший случай; иначе при u<=350 не проходит
+ PHI_STAGE = 0.97
+-
+-
+-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cycle"))
+-from formulas import cp_products, k_products  # noqa: E402
+-from kinematics import stage_loading  # noqa: E402
+ 
+ 
+ @dataclass(frozen=True)
+@@ -137,7 +134,7 @@
+                     if len(set(zs)) != 4:
+                         continue  # числа лопаток разных венцов не должны совпадать
+                     ratios = (r1, r2, r3, r4)
+-                    deviation = sum(abs(r - target) for r in ratios)
++                    deviation = sum(abs(r - row[2]) for r, row in zip(ratios, rows, strict=True))
+                     score = deviation
+                     if best is None or score < best[0]:
+                         best = (score, zs, ratios)
+@@ -147,7 +144,7 @@
+     return BladeCounts(*zs, ratios)
+ 
+ 
+-def candidate_designs():
++def candidate_designs(rpm: float | None = None):
+     """Перебор вариантов; возвращает лучший по выбранному критерию."""
+     T_t1, p_t1, cp1, k1_gas, L1 = stage1_state()
+     A2 = area_last_stage()
+@@ -162,8 +159,11 @@
+     for k2 in K2_VALUES:
+         D2 = math.sqrt(A2 * k2 / math.pi) * 1000.0
+         h_rk2 = D2 / k2
+-        for u2 in U2_VALUES:
+-            n = 60.0 * u2 / (math.pi * (D2 / 1000.0))
++        speeds = U2_VALUES if rpm is None else (math.pi * D2 * rpm / 60000.0,)
++        for u2 in speeds:
++            if not U_T_RANGE[0] <= u2 <= U_T_RANGE[1]:
++                continue
++            n = 60000.0 * u2 / (math.pi * D2) if rpm is None else rpm
+             for cax1 in CAX1_VALUES:
+                 # Статическое состояние на выходе первой ступени.
+                 T1 = T_t1 - cax1 * cax1 / (2.0 * cp1 * 1000.0)
+@@ -240,7 +240,10 @@
+ 
+ 
+ def main() -> None:
+-    best = candidate_designs()
++    best = candidate_designs(rpm=PROJECT_RPM)
++    if best is None:
++        print(f"При {PROJECT_RPM:g} об/мин решения в сетке нет. Ниже только диагностический подбор без фиксации n.")
++        best = candidate_designs()
+     if best is None:
+         raise SystemExit("Допустимого варианта не найдено")
+     _, d = best
+--- a/turbine/stage_kinematics.py
++++ b/turbine/stage_kinematics.py
+@@ -2,41 +2,20 @@
+ 
+ from __future__ import annotations
+ 
+-from kinematics import StageLoading, format_report, stage_loading
+-
+-try:
+-    from .design import candidate_designs, stage1_state
+-except ImportError:
+-    from design import candidate_designs, stage1_state
+-
+-try:
+-    from cycle.formulas import cp_products, k_products
+-except ImportError:
+-    from pathlib import Path
+-    import sys
+-
+-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cycle"))
+-    from formulas import cp_products, k_products
+-
+-
+-# Вход цикла, тот же, что в design.py.
+-G_T = 0.5608
+-ALPHA = 3.00257
+-T_G = 1250.0
+-P_G = 486391.95
+-T_T = 893.309
+-P_T = 104339.0
+-L_T = 407.32
++from kinematics import StageLoading, stage_loading
++from design import ALPHA, L_T, PHI_STAGE, P_G, P_T, T_G, T_T, candidate_designs, stage1_state
++from cycle.formulas import cp_products, k_products
+ 
+ 
+ def current_cycle_stages(reaction1: float = 0.0, reaction2: float = 0.0,
+-                         phi: float = 0.97) -> tuple[StageLoading, StageLoading]:
++                         phi: float = PHI_STAGE, *, design=None) -> tuple[StageLoading, StageLoading]:
+     """Текущие L1, L2, u1, u2 и H0 из цикла/подобранной геометрии."""
+     T_t1, p_t1, cp1, k1, L1 = stage1_state()
+-    best = candidate_designs()
+-    if best is None:
+-        raise RuntimeError("Геометрия не найдена")
+-    design = best[1]
++    if design is None:
++        best = candidate_designs()
++        if best is None:
++            raise RuntimeError("Геометрия не найдена")
++        design = best[1]
+     H01 = cp1 * T_G * (1.0 - (p_t1 / P_G) ** ((k1 - 1.0) / k1))
+     cp2 = cp_products(0.5 * (T_t1 + T_T), ALPHA)
+     k2 = k_products(0.5 * (T_t1 + T_T), ALPHA)
+--- a/turbine/check_ranges.py
++++ b/turbine/check_ranges.py
+@@ -14,7 +14,7 @@
+     VINOGRADOV_PITCH_RK,
+ )
+ from design import (
+-    ALPHA,
++    ALPHA, C_T, T_T_STAR, STAGE_REACTION, PROJECT_RPM, R_GAS,
+     D_H_RK1_RANGE,
+     D_H_RK2_RANGE,
+     L_T,
+@@ -25,9 +25,7 @@
+     stage1_state,
+ )
+ 
+-T_T_STAR = 899.504  # температура торможения за турбиной по циклу
+-from kinematics import stage_loading
+-from formulas import cp_products
++from cycle.formulas import cp_products
+ 
+ 
+ def line(status: str, text: str) -> None:
+@@ -35,13 +33,17 @@
+ 
+ 
+ def main() -> int:
+-    best = candidate_designs()
++    best = candidate_designs(rpm=PROJECT_RPM)
++    missing_rpm = best is None
++    if missing_rpm:
++        line("OUT", f"{PROJECT_RPM:g} об/мин недостижимы в сетке, далее свободный подбор")
++        best = candidate_designs()
+     if best is None:
+         print("Нет допустимого варианта")
+         return 1
+     d = best[1]
+     c = d["counts"]
+-    bad = 0
++    bad = int(missing_rpm)
+ 
+     # Геометрия и режим.
+     checks = [
+@@ -79,17 +81,20 @@
+     line("INFO", f"числа лопаток: {zs}; НОД(РК1,РК2)={math.gcd(c.rk1, c.rk2)} — оба чётные, это неизбежно")
+ 
+     # Кинематика.
+-    for reaction in (0.0, 0.45):
+-        first, second = _stages(d, reaction)
+-        for s in (first, second):
+-            ok = s.passed and s.max_L_kj_kg >= KINEMATIC_MARGIN * s.L_kj_kg
+-            bad += not ok
+-            line("OK" if ok else "OUT", f"{s.name}, rho={reaction}: L={s.L_kj_kg:.1f}, maxL={s.max_L_kj_kg:.1f}")
++    from stage_kinematics import current_cycle_stages
++
++    for stage in current_cycle_stages(*STAGE_REACTION, design=d):
++        ok = stage.passed and stage.max_L_kj_kg >= KINEMATIC_MARGIN * stage.L_kj_kg
++        bad += not ok
++        line("OK" if ok else "OUT", f"{stage.name}, rho={stage.reaction}: "
++             f"L={stage.L_kj_kg:.1f}, maxL={stage.max_L_kj_kg:.1f}")
++    for stage in current_cycle_stages(0.45, 0.45, design=d):
++        line("INFO", f"Сравнение {stage.name}, rho=0.45, maxL={stage.max_L_kj_kg:.1f}")
+ 
+     # Корневые/средние/периферийные треугольники.
+     for label, L, D, h, c1a, c2a in (
+-        ("РК1", STAGE1_SHARE * L_T, d["D1"], d["h_rk1"], 80.0, 80.0),
+-        ("РК2", L_T - STAGE1_SHARE * L_T, d["D2"], d["h_rk2"], 80.0, 120.0),
++        ("РК1", STAGE1_SHARE * L_T, d["D1"], d["h_rk1"], d["cax1"], d["cax1"]),
++        ("РК2", L_T - STAGE1_SHARE * L_T, d["D2"], d["h_rk2"], d["cax1"], C_T),
+     ):
+         omega = 2 * math.pi * d["n"] / 60
+         for key, r in (("корень", (D - h) / 2), ("середина", D / 2), ("периферия", (D + h) / 2)):
+@@ -107,7 +112,6 @@
+                       f"u_средн≥{u_mean_min:.1f} м/с (сейчас {d['u1'] if label=='РК1' else d['u2']:.1f})")
+ 
+     # Число Маха на входе ступени (выход СА) в корне и в среднем сечении.
+-    R_GAS = 287.05
+ 
+     def static_temperature(total: float, velocity: float) -> float:
+         t = total
+@@ -125,7 +129,7 @@
+     t_t1, _, _, _, _ = stage1_state()
+     for label, L, D, h, c1a, c2a, total in (
+         ("РК1", STAGE1_SHARE * L_T, d["D1"], d["h_rk1"], d["cax1"], d["cax1"], T_G),
+-        ("РК2", L_T - STAGE1_SHARE * L_T, d["D2"], d["h_rk2"], d["cax1"], 120.0, t_t1),
++        ("РК2", L_T - STAGE1_SHARE * L_T, d["D2"], d["h_rk2"], d["cax1"], C_T, t_t1),
+     ):
+         omega = 2 * math.pi * d["n"] / 60
+         for key, r in (("корень", (D - h) / 2), ("середина", D / 2), ("периферия", (D + h) / 2)):
+@@ -135,7 +139,7 @@
+             m = mach_number(total, c1)
+             if m > 1.0:
+                 bad += 1
+-            line("OK" if m <= 1.0 else "OUT", f"{label} {key}: M_вх={m:.3f} (дозвук ≤1)")
++            line("OK" if m <= 1.0 else "OUT", f"{label} {key}: M_вх={m:.6f} (дозвук ≤1)")
+ 
+     # Лопатки: температура и центробежное напряжение.
+     T_t1, _, cp1, _, L1 = stage1_state()
+@@ -159,15 +163,7 @@
+         ring = 8100 * u * u / 1e6
+         line("INFO", f"{label} диск: ρu²≈{ring:.1f} МПа (кольцевая оценка, точный UKR не выполнен)")
+ 
+-    if all(h >= 0 for h in heights):
+-        pass
+     return 1 if bad else 0
+-
+-
+-def _stages(d, reaction):
+-    # локальный импорт, чтобы не дублировать цикл в module import
+-    from stage_kinematics import current_cycle_stages
+-    return current_cycle_stages(reaction, reaction)
+ 
+ 
+ if __name__ == "__main__":
+--- a/turbine/test_design.py
++++ b/turbine/test_design.py
+@@ -11,10 +11,14 @@
+     VINOGRADOV_PITCH_CA,
+     VINOGRADOV_PITCH_RK,
+ )
+-from design import BladeCounts, candidate_designs
++from design import BladeCounts, candidate_designs, choose_counts
+ 
+ 
+ def test_design() -> None:
++    # Контрольный режим проекта не должен молча подменяться свободным подбором.
++    assert candidate_designs(rpm=30700.0) is None
++    counts = choose_counts(170., 155., 20.)
++    assert (counts.ca1, counts.rk1, counts.ca2, counts.rk2) == (29, 38, 27, 34)
+     best = candidate_designs()
+     assert best is not None
+     _, d = best

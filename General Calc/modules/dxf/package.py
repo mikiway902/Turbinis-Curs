@@ -56,7 +56,7 @@ def export_unit_set(model: DrawingData, cad_checks, blisk_id):
     from pypdf import PdfReader, PdfWriter
 
     output = model.output
-    unit = ExportPaths(output.root, "1TO1")
+    unit = ExportPaths(output.root, "1TO1", case=output.case)
     writer = PdfWriter()
     sheets = {}
     for number, (stem, w, h, paper, title) in UNIT_SHEETS.items():
@@ -88,6 +88,9 @@ def export_unit_set(model: DrawingData, cad_checks, blisk_id):
         if source.read_bytes() != dest.read_bytes():
             raise ValueError(f"Ошибка копирования {source}")
     render_hub_guides(details / "1to1RESULT Профилирование СА2 и РК2.dxf", unit.png / "hub_guides.png")
+    if output.case:
+        # У альтернативных вариантов свой указатель и нет общих листов КОМПАС.
+        return unit, checks
     (unit.md / "README.md").write_text(
         f"""# Экспорт турбины
 
