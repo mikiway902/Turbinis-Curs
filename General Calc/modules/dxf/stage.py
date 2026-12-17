@@ -276,6 +276,8 @@ def draw_velocity_pair(sheet, inlet_raw, outlet_raw, x, *, y=97.0, scale=VELOCIT
 
 
 def local_stage_reaction(stage, cfg, section):
+    if "rho_sa" in section:
+        return section.rho_sa
     # Доля располагаемого перепада от давления за СА до давления за РК
     # на одной изоэнтропе, начиная с параметров торможения перед СА.
     t0, p0, alpha = (stage[key] for key in ("T0", "p0", "alpha"))

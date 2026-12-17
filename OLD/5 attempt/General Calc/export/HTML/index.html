@@ -1,0 +1,781 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Турбина А20-14</title>
+<style>body{font:16px system-ui;color:#163042;margin:3vw}h1,h2{color:#075e61}nav a{margin-right:1em}
+table{border-collapse:collapse;font-size:14px}th,td{padding:.5em .8em;border-bottom:1px solid #d6e5ec;text-align:right}th{background:#163042;color:white}tr:nth-child(even){background:#eef6fa}section{overflow:auto}p{max-width:76ch}</style>
+<h1>Двухступенчатая турбина А20-14</h1>
+<p><strong>Вариант для сравнения. Обязательные условия проекта не выполнены.</strong></p>
+<p>37 100 об/мин · 110 кВт · Полный КПД 88,05 %</p>
+<p>КПД относится к заданным φ = 0,97 и ψ = 0,96. Расчёт потерь по геометрии даёт другие коэффициенты. Ресурс 1 000 ч не подтверждён.</p>
+<nav><a href="../PDF/Основной/course_drawings.pdf">Четыре листа</a>
+<a href="../PDF/1TO1/course_drawings_1TO1.pdf">Листы 1:1</a><a href="../CDW/">КОМПАС</a>
+<a href="../CSV/">Ведомости</a><a href="../XLSX/outputs/A20-14/Углы и хорды турбины.xlsx">Углы и хорды в Excel</a></nav><h2>Высота пера и закон профилирования</h2><section><table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Проверка</th>
+      <th>Значение</th>
+      <th>Ед.</th>
+      <th>Условие</th>
+      <th>Предел</th>
+      <th>Не хватает, мм</th>
+      <th>Результат</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>СА1 · рост от входа к выходу</td>
+      <td>2,0967</td>
+      <td>мм</td>
+      <td>&gt;</td>
+      <td>0</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>РК1 · вход</td>
+      <td>10,2633</td>
+      <td>мм</td>
+      <td>&gt;=</td>
+      <td>16</td>
+      <td>5,7367</td>
+      <td>Нет</td>
+    </tr>
+    <tr>
+      <td>РК1 · выход</td>
+      <td>10,6764</td>
+      <td>мм</td>
+      <td>&gt;=</td>
+      <td>16</td>
+      <td>5,3236</td>
+      <td>Нет</td>
+    </tr>
+    <tr>
+      <td>РК1 · рост от входа к выходу</td>
+      <td>0,4131</td>
+      <td>мм</td>
+      <td>&gt;</td>
+      <td>0</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>СА1 · макс. отклонение от α₁ = 11.5°</td>
+      <td>0,0000</td>
+      <td>°</td>
+      <td>&lt;=</td>
+      <td>1e-08</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>СА1 · закон c₁a по радиусу</td>
+      <td>0,0000</td>
+      <td>1</td>
+      <td>&lt;=</td>
+      <td>1e-12</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>СА1 · закон c₁u по радиусу</td>
+      <td>0,0000</td>
+      <td>1</td>
+      <td>&lt;=</td>
+      <td>1e-12</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>СА2 · рост от входа к выходу</td>
+      <td>0,0500</td>
+      <td>мм</td>
+      <td>&gt;</td>
+      <td>0</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>СА · вход 2 минус выход 1</td>
+      <td>1,8521</td>
+      <td>мм</td>
+      <td>&gt;</td>
+      <td>0</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>РК2 · вход</td>
+      <td>12,1654</td>
+      <td>мм</td>
+      <td>&gt;=</td>
+      <td>16</td>
+      <td>3,8346</td>
+      <td>Нет</td>
+    </tr>
+    <tr>
+      <td>РК2 · выход</td>
+      <td>12,9075</td>
+      <td>мм</td>
+      <td>&gt;=</td>
+      <td>16</td>
+      <td>3,0925</td>
+      <td>Нет</td>
+    </tr>
+    <tr>
+      <td>РК2 · рост от входа к выходу</td>
+      <td>0,7420</td>
+      <td>мм</td>
+      <td>&gt;</td>
+      <td>0</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>РК · вход 2 минус выход 1</td>
+      <td>1,4890</td>
+      <td>мм</td>
+      <td>&gt;</td>
+      <td>0</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>СА2 · макс. отклонение от α₁ = 20°</td>
+      <td>0,0000</td>
+      <td>°</td>
+      <td>&lt;=</td>
+      <td>1e-08</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>СА2 · закон c₁a по радиусу</td>
+      <td>0,0000</td>
+      <td>1</td>
+      <td>&lt;=</td>
+      <td>1e-12</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+    <tr>
+      <td>СА2 · закон c₁u по радиусу</td>
+      <td>0,0000</td>
+      <td>1</td>
+      <td>&lt;=</td>
+      <td>1e-12</td>
+      <td>нет данных</td>
+      <td>Да</td>
+    </tr>
+  </tbody>
+</table></section><h2>Решётки и потери</h2><section><table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Венец</th>
+      <th>ζ трения</th>
+      <th>ζ кромочные</th>
+      <th>ζ концевые</th>
+      <th>ζ сумма</th>
+      <th>Коэффициент в ступени</th>
+      <th>Коэффициент по потерям</th>
+      <th>Невязка коэффициента</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>СА1</td>
+      <td>0,0785</td>
+      <td>0,0503</td>
+      <td>0,1156</td>
+      <td>0,2445</td>
+      <td>0,9700</td>
+      <td>0,8692</td>
+      <td>-0,1008</td>
+    </tr>
+    <tr>
+      <td>РК1</td>
+      <td>0,0531</td>
+      <td>0,0204</td>
+      <td>0,0922</td>
+      <td>0,1657</td>
+      <td>0,9600</td>
+      <td>0,9134</td>
+      <td>-0,0466</td>
+    </tr>
+    <tr>
+      <td>СА2</td>
+      <td>0,0569</td>
+      <td>0,0267</td>
+      <td>0,0793</td>
+      <td>0,1630</td>
+      <td>0,9700</td>
+      <td>0,9149</td>
+      <td>-0,0551</td>
+    </tr>
+    <tr>
+      <td>РК2</td>
+      <td>0,0419</td>
+      <td>0,0208</td>
+      <td>0,0644</td>
+      <td>0,1271</td>
+      <td>0,9600</td>
+      <td>0,9343</td>
+      <td>-0,0257</td>
+    </tr>
+  </tbody>
+</table></section><h2>Сечения и углы</h2><section><table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Венец</th>
+      <th>Сечение</th>
+      <th>Доля расхода, %</th>
+      <th>Z</th>
+      <th>R на выходе, мм</th>
+      <th>X начала ряда, мм</th>
+      <th>Сдвиг X в файле, мм</th>
+      <th>Сдвиг Y в файле, мм</th>
+      <th>Осевая ширина, мм</th>
+      <th>Шаг, мм</th>
+      <th>F, мм²</th>
+      <th>Хорда CDW, мм</th>
+      <th>Установка CDW, °</th>
+      <th>X центра, мм</th>
+      <th>Y центра, мм</th>
+      <th>Dmax, мм</th>
+      <th>X центра, % bа</th>
+      <th>Угол входа, °</th>
+      <th>Угол выхода, °</th>
+      <th>Затылочный угол, °</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>СА1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>25</td>
+      <td>89,1290</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>14,5000</td>
+      <td>22,4006</td>
+      <td>91,0845</td>
+      <td>30,9593</td>
+      <td>26,9563</td>
+      <td>6,5947</td>
+      <td>-8,1284</td>
+      <td>3,8084</td>
+      <td>45,4803</td>
+      <td>90,0000</td>
+      <td>11,5000</td>
+      <td>12,6842</td>
+    </tr>
+    <tr>
+      <td>СА1</td>
+      <td>1</td>
+      <td>25</td>
+      <td>25</td>
+      <td>91,8729</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>14,5000</td>
+      <td>23,0902</td>
+      <td>93,1603</td>
+      <td>31,5089</td>
+      <td>26,4252</td>
+      <td>6,2566</td>
+      <td>-7,7722</td>
+      <td>3,9075</td>
+      <td>43,1488</td>
+      <td>90,0000</td>
+      <td>11,5000</td>
+      <td>12,9218</td>
+    </tr>
+    <tr>
+      <td>СА1</td>
+      <td>2</td>
+      <td>50</td>
+      <td>25</td>
+      <td>94,5323</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>14,5000</td>
+      <td>23,7586</td>
+      <td>95,2944</td>
+      <td>32,6306</td>
+      <td>25,4485</td>
+      <td>6,2247</td>
+      <td>-8,4508</td>
+      <td>3,8060</td>
+      <td>42,9291</td>
+      <td>90,0000</td>
+      <td>11,5000</td>
+      <td>11,6277</td>
+    </tr>
+    <tr>
+      <td>СА1</td>
+      <td>3</td>
+      <td>75</td>
+      <td>25</td>
+      <td>97,1190</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>14,5000</td>
+      <td>24,4087</td>
+      <td>96,6482</td>
+      <td>33,8924</td>
+      <td>24,4699</td>
+      <td>6,2437</td>
+      <td>-9,1354</td>
+      <td>3,7280</td>
+      <td>43,0603</td>
+      <td>90,0000</td>
+      <td>11,5000</td>
+      <td>10,7122</td>
+    </tr>
+    <tr>
+      <td>СА1</td>
+      <td>4</td>
+      <td>100</td>
+      <td>25</td>
+      <td>99,6423</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>14,5000</td>
+      <td>25,0428</td>
+      <td>97,9169</td>
+      <td>34,9253</td>
+      <td>23,7661</td>
+      <td>6,1869</td>
+      <td>-9,4080</td>
+      <td>3,7089</td>
+      <td>42,6682</td>
+      <td>90,0000</td>
+      <td>11,5000</td>
+      <td>10,2876</td>
+    </tr>
+    <tr>
+      <td>РК1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>31</td>
+      <td>88,7158</td>
+      <td>21,5416</td>
+      <td>0,0000</td>
+      <td>1,9895</td>
+      <td>15,4000</td>
+      <td>17,9812</td>
+      <td>74,8890</td>
+      <td>19,5265</td>
+      <td>48,7203</td>
+      <td>3,8646</td>
+      <td>1,8784</td>
+      <td>5,7195</td>
+      <td>25,0946</td>
+      <td>23,0829</td>
+      <td>22,2205</td>
+      <td>9,6751</td>
+    </tr>
+    <tr>
+      <td>РК1</td>
+      <td>1</td>
+      <td>25</td>
+      <td>31</td>
+      <td>91,4471</td>
+      <td>21,5416</td>
+      <td>0,1997</td>
+      <td>2,1635</td>
+      <td>14,5400</td>
+      <td>18,5348</td>
+      <td>65,5278</td>
+      <td>19,3155</td>
+      <td>46,2063</td>
+      <td>3,6519</td>
+      <td>1,9733</td>
+      <td>5,1447</td>
+      <td>25,1160</td>
+      <td>24,5125</td>
+      <td>21,3489</td>
+      <td>10,9070</td>
+    </tr>
+    <tr>
+      <td>РК1</td>
+      <td>2</td>
+      <td>50</td>
+      <td>31</td>
+      <td>94,1349</td>
+      <td>21,5416</td>
+      <td>0,5473</td>
+      <td>2,0305</td>
+      <td>13,6300</td>
+      <td>19,0796</td>
+      <td>56,1667</td>
+      <td>18,7551</td>
+      <td>44,3124</td>
+      <td>3,5283</td>
+      <td>2,0784</td>
+      <td>4,7632</td>
+      <td>25,8865</td>
+      <td>26,1127</td>
+      <td>20,5385</td>
+      <td>12,4607</td>
+    </tr>
+    <tr>
+      <td>РК1</td>
+      <td>3</td>
+      <td>75</td>
+      <td>31</td>
+      <td>96,7823</td>
+      <td>21,5416</td>
+      <td>1,0195</td>
+      <td>2,0773</td>
+      <td>12,7000</td>
+      <td>19,6162</td>
+      <td>46,8056</td>
+      <td>18,2972</td>
+      <td>41,8272</td>
+      <td>3,2521</td>
+      <td>1,9699</td>
+      <td>4,4602</td>
+      <td>25,6073</td>
+      <td>27,9165</td>
+      <td>19,7826</td>
+      <td>13,5672</td>
+    </tr>
+    <tr>
+      <td>РК1</td>
+      <td>4</td>
+      <td>100</td>
+      <td>31</td>
+      <td>99,3923</td>
+      <td>21,5416</td>
+      <td>1,6615</td>
+      <td>2,2055</td>
+      <td>11,6800</td>
+      <td>20,1452</td>
+      <td>37,4445</td>
+      <td>17,9777</td>
+      <td>38,5704</td>
+      <td>2,8770</td>
+      <td>1,7036</td>
+      <td>4,1077</td>
+      <td>24,6323</td>
+      <td>29,9640</td>
+      <td>19,0753</td>
+      <td>14,1431</td>
+    </tr>
+    <tr>
+      <td>СА2</td>
+      <td>0</td>
+      <td>0</td>
+      <td>34</td>
+      <td>87,2268</td>
+      <td>43,6974</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>13,8000</td>
+      <td>16,1195</td>
+      <td>52,3953</td>
+      <td>21,8760</td>
+      <td>38,1931</td>
+      <td>4,8022</td>
+      <td>-2,8874</td>
+      <td>3,4432</td>
+      <td>34,7986</td>
+      <td>90,0000</td>
+      <td>20,0000</td>
+      <td>13,7536</td>
+    </tr>
+    <tr>
+      <td>СА2</td>
+      <td>1</td>
+      <td>25</td>
+      <td>34</td>
+      <td>90,4494</td>
+      <td>43,6974</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>13,8000</td>
+      <td>16,7150</td>
+      <td>53,7954</td>
+      <td>22,0647</td>
+      <td>37,8183</td>
+      <td>4,6008</td>
+      <td>-2,9040</td>
+      <td>3,5725</td>
+      <td>33,3388</td>
+      <td>90,0000</td>
+      <td>20,0000</td>
+      <td>14,2108</td>
+    </tr>
+    <tr>
+      <td>СА2</td>
+      <td>2</td>
+      <td>50</td>
+      <td>34</td>
+      <td>93,5856</td>
+      <td>43,6974</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>13,8000</td>
+      <td>17,2946</td>
+      <td>54,0439</td>
+      <td>22,6531</td>
+      <td>36,7688</td>
+      <td>4,5854</td>
+      <td>-3,0111</td>
+      <td>3,5266</td>
+      <td>33,2277</td>
+      <td>90,0000</td>
+      <td>20,0000</td>
+      <td>13,8191</td>
+    </tr>
+    <tr>
+      <td>СА2</td>
+      <td>3</td>
+      <td>75</td>
+      <td>34</td>
+      <td>96,6468</td>
+      <td>43,6974</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>13,8000</td>
+      <td>17,8603</td>
+      <td>54,1758</td>
+      <td>22,8060</td>
+      <td>36,4414</td>
+      <td>5,0886</td>
+      <td>-3,5399</td>
+      <td>3,3108</td>
+      <td>36,8738</td>
+      <td>90,0000</td>
+      <td>20,0000</td>
+      <td>14,6914</td>
+    </tr>
+    <tr>
+      <td>СА2</td>
+      <td>4</td>
+      <td>100</td>
+      <td>34</td>
+      <td>99,6423</td>
+      <td>43,6974</td>
+      <td>0,0000</td>
+      <td>0,0000</td>
+      <td>13,8000</td>
+      <td>18,4138</td>
+      <td>53,4340</td>
+      <td>23,5603</td>
+      <td>35,1465</td>
+      <td>5,2138</td>
+      <td>-3,9754</td>
+      <td>3,1123</td>
+      <td>37,7811</td>
+      <td>90,0000</td>
+      <td>20,0000</td>
+      <td>13,7485</td>
+    </tr>
+    <tr>
+      <td>РК2</td>
+      <td>0</td>
+      <td>0</td>
+      <td>43</td>
+      <td>86,4848</td>
+      <td>63,9674</td>
+      <td>0,0000</td>
+      <td>-0,4605</td>
+      <td>14,0000</td>
+      <td>12,6372</td>
+      <td>47,6645</td>
+      <td>14,1625</td>
+      <td>73,5968</td>
+      <td>5,7124</td>
+      <td>1,5497</td>
+      <td>4,6331</td>
+      <td>40,8031</td>
+      <td>47,9879</td>
+      <td>31,8722</td>
+      <td>24,0972</td>
+    </tr>
+    <tr>
+      <td>РК2</td>
+      <td>1</td>
+      <td>25</td>
+      <td>43</td>
+      <td>89,8051</td>
+      <td>63,9674</td>
+      <td>0,4532</td>
+      <td>0,1784</td>
+      <td>13,3200</td>
+      <td>13,1224</td>
+      <td>41,7064</td>
+      <td>14,0448</td>
+      <td>66,8534</td>
+      <td>4,6672</td>
+      <td>1,1497</td>
+      <td>4,3350</td>
+      <td>35,0388</td>
+      <td>52,2969</td>
+      <td>30,4949</td>
+      <td>20,6353</td>
+    </tr>
+    <tr>
+      <td>РК2</td>
+      <td>2</td>
+      <td>50</td>
+      <td>43</td>
+      <td>93,0590</td>
+      <td>63,9674</td>
+      <td>0,7961</td>
+      <td>0,4423</td>
+      <td>12,6000</td>
+      <td>13,5978</td>
+      <td>35,7483</td>
+      <td>13,8357</td>
+      <td>62,3231</td>
+      <td>4,3064</td>
+      <td>0,9637</td>
+      <td>3,9759</td>
+      <td>34,1779</td>
+      <td>57,1908</td>
+      <td>29,2138</td>
+      <td>21,9986</td>
+    </tr>
+    <tr>
+      <td>РК2</td>
+      <td>3</td>
+      <td>75</td>
+      <td>43</td>
+      <td>96,2528</td>
+      <td>63,9674</td>
+      <td>1,1539</td>
+      <td>1,4432</td>
+      <td>11,3300</td>
+      <td>14,0645</td>
+      <td>29,7903</td>
+      <td>13,4611</td>
+      <td>55,2353</td>
+      <td>3,8469</td>
+      <td>0,1230</td>
+      <td>3,4593</td>
+      <td>33,9530</td>
+      <td>62,7171</td>
+      <td>28,0187</td>
+      <td>26,0715</td>
+    </tr>
+    <tr>
+      <td>РК2</td>
+      <td>4</td>
+      <td>100</td>
+      <td>43</td>
+      <td>99,3923</td>
+      <td>63,9674</td>
+      <td>1,4130</td>
+      <td>2,3181</td>
+      <td>10,1700</td>
+      <td>14,5233</td>
+      <td>23,8322</td>
+      <td>13,3360</td>
+      <td>48,1684</td>
+      <td>3,5903</td>
+      <td>-0,2570</td>
+      <td>2,5692</td>
+      <td>35,3026</td>
+      <td>68,8887</td>
+      <td>26,9006</td>
+      <td>26,3128</td>
+    </tr>
+  </tbody>
+</table></section><h2>Перо по УКР</h2><section><table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>rotor</th>
+      <th>grade</th>
+      <th>density_kg_m3</th>
+      <th>required_tension_1_8_MPa</th>
+      <th>required_total_1_2_MPa</th>
+      <th>T_K</th>
+      <th>N_blade_N</th>
+      <th>Z</th>
+      <th>tension_MPa</th>
+      <th>total_MPa</th>
+      <th>graph_MPa</th>
+      <th>K_tension</th>
+      <th>K_total</th>
+      <th>LM_MPa</th>
+      <th>K_LM_tension</th>
+      <th>K_LM_total</th>
+      <th>graph_check</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>ЖС6К</td>
+      <td>8160</td>
+      <td>166,4767</td>
+      <td>113,3801</td>
+      <td>1069,9812</td>
+      <td>6926,2602</td>
+      <td>31</td>
+      <td>92,4870</td>
+      <td>94,4834</td>
+      <td>509,5481</td>
+      <td>5,5094</td>
+      <td>5,3930</td>
+      <td>387,7913</td>
+      <td>4,1929</td>
+      <td>4,1043</td>
+      <td>проходит</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>ЖС6К</td>
+      <td>8160</td>
+      <td>198,7532</td>
+      <td>134,8541</td>
+      <td>938,7872</td>
+      <td>5263,0333</td>
+      <td>43</td>
+      <td>110,4184</td>
+      <td>112,3784</td>
+      <td>913,8310</td>
+      <td>8,2761</td>
+      <td>8,1317</td>
+      <td>нет данных</td>
+      <td>нет данных</td>
+      <td>нет данных</td>
+      <td>проходит</td>
+    </tr>
+  </tbody>
+</table></section><h2>Диски</h2><section><table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>rotor</th>
+      <th>T_rim_K</th>
+      <th>peak_MPa</th>
+      <th>min_K_yield</th>
+      <th>rim_K_LM</th>
+      <th>status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>1069,9812</td>
+      <td>673,2227</td>
+      <td>1,2527</td>
+      <td>1,1980</td>
+      <td>ниже ориентира</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>938,7872</td>
+      <td>612,1195</td>
+      <td>1,3791</td>
+      <td>нет данных</td>
+      <td>неполные данные</td>
+    </tr>
+  </tbody>
+</table></section>

@@ -1,10 +1,8 @@
-# Документация расчёта
+# Документация расчёта H16-49
 
-[К проекту](../../README.md) · [Ноутбук](../TVD_1CBK_2st_10000h-General-changes-wide2.ipynb) · [Выгрузка](../export/MD/README.md)
+[К проекту](../../README.md) · [Выполненный расчёт](../Turbine-H16.ipynb) · [Указатель файлов](../export/MD/README.md) · [Сводка](../export/HTML/index.html)
 
-## Рабочий расчёт при 37 100 об/мин
-
-[Расчёт без бандажа, 0,25 мм](../Turbine-book.ipynb) · [Сверка с учебниками и проверка блисков](project/BOOK90.md) · [Температура обода и вариант с ЖС6У](project/BLISK_TEMPERATURE.md) · [Ведомости](../export/CSV/BOOK90/)
+[Высоты и закрутка](../export/CSV/project_checks.csv) · [Сечения](../export/CSV/sections_cad.csv) · [Проверка профилей](../export/CSV/independent_checks.csv) · [Блиски и сверка с книгами](project/BLISK_REVIEW.md)
 
 ## Исходное задание и выпущенные чертежи
 
@@ -12,7 +10,7 @@
 |---|---|
 | [Цели и требования](project/goal-and-requirements.md) | Режим, состав расчёта и ограничения |
 | [Условия проекта](project/SPEC.md) | Задание и исходные таблицы для повторной реализации |
-| [Структура расчёта](project/architecture.md) | Подбор вариантов, проверки и состав выгрузки |
+| [Структура расчёта](project/architecture.md) | Режим H16-49, проверки и состав выгрузки |
 | [Проверка блисков](project/BLISK_REVIEW.md) | Площади, прочность пера и диска, невязки и допущения |
 | [Модули Python](../modules/README.md) | Реализация расчёта, DXF, таблиц и команд КОМПАС |
 

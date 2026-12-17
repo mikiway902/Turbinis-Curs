@@ -36,7 +36,7 @@ def write_blade_dimensions(model, space, path):
         )
         for j, key, _ in CAD_SECTIONS:
             rho = local_stage_reaction(
-                model.state["stages"][1], model.state["cfg"], model.radials[1]["sections"].iloc[j]
+                model.state["stages"][1], model.state["cfg"], model.radials[1].get("blade_sections", model.radials[1]["sections"]).iloc[j]
             )
             for row, _ in CAD_VENETS:
                 p = model.profiles[row, j]
@@ -92,13 +92,18 @@ def export_unit_set(model: DrawingData, cad_checks, blisk_id):
         # У альтернативных вариантов свой указатель и нет общих листов КОМПАС.
         return unit, checks
     (unit.md / "README.md").write_text(
-        f"""# Экспорт турбины
+        f"""# Турбина H16-49 · два открытых блиска
 
 | Формат | Что открыть |
 |---|---|
+| Проверка условий | [Высота пера РК не менее 16 мм, рост высот и α₁ = const](../CSV/project_checks.csv) |
+| Итоги | [Обзор расчёта](../HTML/index.html) · [Углы и хорды в Excel](<../XLSX/outputs/H16-49/Углы и хорды турбины.xlsx>) · [Архив](<../ZIP/Турбина H16-49.zip>) |
 | [PDF](../PDF/) | [Все листы 1:1](../PDF/1TO1/course_drawings_1TO1.pdf) · [Все листы с увеличенными видами](../PDF/Основной/course_drawings.pdf) |
-| [CDW](../CDW/) | [Лопатки, А1](../CDW/Лопатки.cdw) · [Предпросмотр](../PNG/blades_A1.png) · [Размеры и окружности](../CSV/blade_dimensions.csv) · КОМПАС-3D с SDK, §10.2 ноутбука |
-| [CDW](../CDW/) | [Блиск РК2, А1](../CDW/Блиск.cdw) · [PDF](../PDF/Основной/Блиск.pdf) · [Предпросмотр](../PNG/blisk_A1.png) · По [модели КОМПАС](<../../blueprints/Блиск РК2.m3d>) и [продольнику](../../blueprints/Продольник.cdw), §10.3 ноутбука |
+| [CDW](../CDW/) | [Лопатки, А1](../CDW/Лопатки.cdw) · [Предпросмотр](../PNG/blades_A1.png) · [Размеры и окружности](../CSV/blade_dimensions.csv) · [PDF](../PDF/Основной/Лопатки.pdf) · КОМПАС-3D с SDK, §10.2 ноутбука |
+| [CDW](../CDW/) | [Блиск РК2, А1](../CDW/Блиск.cdw) · [PDF](../PDF/Основной/Блиск.pdf) · [Предпросмотр](../PNG/blisk_A1.png) · По расчётному листу РК2 с 41 лопаткой |
+| [CDW](../CDW/) | [Первая ступень](<../CDW/Лопатки — ступень 1.cdw>) · [Все 20 сечений](<../CDW/Все сечения.cdw>) · [Проточная часть](<../CDW/Проточная часть.cdw>) · [Продольный разрез](<../CDW/Продольный разрез.cdw>) · [Поперечные разрезы](<../CDW/Поперечные разрезы.cdw>) |
+| [FRW](../FRW/) | По пять сечений каждого венца и [меридиональный контур](<../FRW/Проточная часть.frw>) в миллиметрах |
+| [Расчёт](../CSV/) | [Режим](../CSV/mode.csv) · [Сечения](../CSV/profiles.csv) · [Координаты центров](../CSV/sections_cad.csv) · [Потери](../CSV/losses.csv) · [Перо](../CSV/ukr_blades.csv) · [Диск](../CSV/disk_summary.csv) |
 | [DXF](../DXF/) | [Детали 1:1](../DXF/1TO1/Детали/) · [Основной комплект](../DXF/Основной/) |
 | [JPEG](../JPEG/) | [Листы 1:1](../JPEG/1TO1/) · [Увеличенные виды](../JPEG/Основной/) |
 | [PNG](../PNG/) | [Средние линии и окружности СА2 и РК2](../PNG/stage2_profile_circles.png) · [Построения у втулки](../PNG/hub_guides.png) · [Напряжения в дисках](../PNG/disk_stresses.png) |

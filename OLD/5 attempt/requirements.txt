@@ -1,0 +1,13 @@
+# Основной расчёт и генерация чертежей
+numpy>=2,<3
+scipy>=1.13
+pandas>=2.2
+matplotlib>=3.8
+ezdxf>=1.4
+shapely>=2
+pypdf>=4
+Jinja2>=3.1
+
+# Ноутбук
+jupyterlab>=4
+ipykernel>=6

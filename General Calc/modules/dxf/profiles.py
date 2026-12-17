@@ -59,19 +59,21 @@ def common_velocity_vertices(raw):
     return np.vstack((np.zeros(2), -c, -(c - u)))
 
 
-def velocity_angle(vector):
-    """Положительный угол от окружной полуоси треугольника на листе."""
+def velocity_angle(vector, station):
+    """От левой окружной полуоси на входе и от правой на выходе, в осях листа."""
     x, y = vector
-    return np.degrees(np.arctan2(-y, abs(x)))
+    # Модуль x скрыл бы обратную закрутку, превратив 95° в 85°.
+    along = {"inlet": -x, "outlet": x}[station]
+    return np.degrees(np.arctan2(-y, along))
 
 
 def profile_flow_angles(profile, triangles, key, row):
     """На СА показываем α₀ и α₁, на РК — β₁ и β₂ из тех же треугольников."""
     _, c1, w1 = common_velocity_vertices(triangles[key, "inlet"])
     if row == "СА2":
-        return profile["beta_in_flow"], velocity_angle(c1)
+        return profile["beta_in_flow"], velocity_angle(c1, "inlet")
     _, _, w2 = common_velocity_vertices(triangles[key, "outlet"])
-    return velocity_angle(w1), velocity_angle(w2)
+    return velocity_angle(w1, "inlet"), velocity_angle(w2, "outlet")
 
 
 def flow_rays(angles, rotor):

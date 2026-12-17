@@ -5,12 +5,18 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .geometry.cascade import profile_quality_reports
 from .config import ROTOR_AREA_RATIO, SearchSettings
+from .geometry.cascade import profile_quality_reports
+from .geometry.vinogradov import main_sections
+from .requirements import project_checks
+from .selection import (
+    measure_vinogradov_section,
+    search_angle_pairs,
+    stack_rotors,
+    vinogradov_inputs,
+)
 from .thermo.gas import Bad
 from .thermo.losses import drawing_schedule
-from .selection import measure_vinogradov_section, search_angle_pairs, stack_rotors, vinogradov_inputs
-from .geometry.vinogradov import main_sections
 
 
 @dataclass(frozen=True)
@@ -25,6 +31,10 @@ class Design:
     stacking: pd.DataFrame
     profile_checks: pd.DataFrame
     taper_checks: pd.DataFrame
+
+    @property
+    def requirements(self):
+        return project_checks(self.state, self.channel, self.radials, self.profiles)
 
 
 def calculate_design(settings: SearchSettings, parameters: pd.DataFrame, counts: dict) -> Design:

@@ -22,7 +22,9 @@ def _run(module, *args, timeout):
 def export_table(csv_path, target):
     """Сохраняет поведение расчёта при недоступном КОМПАС. CSV уже записан."""
     try:
-        return _run("table", Path(csv_path).resolve(), Path(target).resolve(), timeout=60)
+        return _run(
+            "table", Path(csv_path).resolve(), Path(target).resolve(), timeout=60
+        )
     except subprocess.TimeoutExpired:
         return "TBL не обновлена. Истекло время ожидания SDK."
     except RuntimeError as error:
@@ -30,10 +32,14 @@ def export_table(csv_path, target):
 
 
 def export_blades(root):
-    """Проверяет и публикует лист А1 из ранее созданных CSV и DXF."""
-    return _run("blades", "--export", Path(root).resolve(), timeout=180)
+    """Публикует лист А1 из параметров принятого расчёта H16-49."""
+    if Path(root).resolve() != Path(__file__).resolve().parents[2] / "export":
+        raise ValueError("Для H16-49 нужен каталог проекта export")
+    return _run("h16", timeout=360)
 
 
 def export_blisk(root):
-    """Собирает лист А1 по модели РК2 и продольнику с проверкой по DXF проточной части."""
+    """Выгрузка листа блиска из расчётного DXF H16-49."""
+    if (Path(root) / "CSV/mode.csv").exists():
+        return _run("package", "--blisk", timeout=180)
     return _run("blisk", "--export", Path(root).resolve(), timeout=180)

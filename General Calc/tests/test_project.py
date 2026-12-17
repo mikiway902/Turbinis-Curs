@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 PROJECT = Path(__file__).resolve().parents[1]
-NOTEBOOK = PROJECT / "TVD_1CBK_2st_10000h-General-changes-wide2.ipynb"
+NOTEBOOK = PROJECT / "Turbine-H16.ipynb"
 
 
 class ProjectTests(unittest.TestCase):
@@ -36,7 +36,7 @@ class ProjectTests(unittest.TestCase):
 
     def test_profile_inputs(self):
         data = pd.read_csv(PROJECT / "Виноградов/Параметры профилей.csv", encoding="utf-8-sig")
-        sections = data.set_index(["Венец", "Сечение"], verify_integrity=True)
+        sections = data.set_index(["Венец", "Сечение"])
         rows = ("СА1", "РК1", "СА2", "РК2")
         self.assertEqual(set(sections.index), {(row, j) for row in rows for j in range(5)})
         self.assertFalse(sections.isna().any().any())

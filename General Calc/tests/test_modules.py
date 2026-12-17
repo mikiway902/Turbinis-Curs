@@ -19,6 +19,7 @@ from modules.output.exports import ExportPaths
 from modules.thermo.gas import h, inv_h
 from modules.kompas.blades import (
     CHANNEL_CENTER_Y,
+    Source,
     blade_counts,
     check_line,
     draw_channel,
@@ -72,6 +73,20 @@ class DrawingTests(unittest.TestCase):
             rays = flow_rays(angles, row == "РК2")
             x, y = rays.T
             np.testing.assert_allclose(np.degrees(np.arctan2(y * [1, -1], x if row == "РК2" else -x)), expected)
+
+    def test_triangle_angles_preserve_swirl_direction(self):
+        triangles = {
+            ("tip", "inlet"): [[0, 0], [2, 0], [1, 1]],
+            ("tip", "outlet"): [[0, 0], [2, 0], [1, 1]],
+        }
+        np.testing.assert_allclose(profile_flow_angles({}, triangles, "tip", "РК2"), [135, 45])
+        source = SimpleNamespace(velocity={
+            ("tip", station, name): vector
+            for station in ("inlet", "outlet")
+            for name, vector in (("C", [-1, -1]), ("W", [1, -1]))
+        })
+        np.testing.assert_allclose(Source.vector_angles(source, "tip", "inlet"), [45, 135])
+        np.testing.assert_allclose(Source.vector_angles(source, "tip", "outlet"), [135, 45])
 
     def test_velocity_scale_in_paper_units(self):
         self.assertEqual(velocity_scale_label(1 / 4), "Масштаб 0,25 мм/(м/с)")

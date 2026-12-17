@@ -3,7 +3,6 @@
 import numpy as np
 
 from ..mechanics.disks import disk_shape
-from ..geometry.profiles import _book_max_inscribed_circle
 from .model import DrawingData
 from .profiles import (
     draw_blade_splines,
@@ -138,7 +137,7 @@ def sheet_two(model: DrawingData):
     section_scale = 5 if extent.max() * 10 > 100 or extent.iloc[-2:].max() * 10 > 73 else 10
     for j, roman, y in [(4, "I", 483), (2, "II", 380), (0, "III", 277)]:
         p = model.profiles["РК2", j]
-        center, _ = _book_max_inscribed_circle(p["polygon"], 5e-8)
+        center = p["thickness_circle_center"]
         walls, split, directions = split_profile(p)
         _, camber = profile_mean_line(p, split, directions)
         _, _, _, c1, c2, r1, r2 = profile_metal_edges(p)
@@ -172,7 +171,7 @@ def sheet_two(model: DrawingData):
             f"Сечения показаны в масштабе {section_scale}:1. Начало координат каждой",
             "таблицы — центр наибольшей вписанной окружности профиля.",
             "Ось X направлена вдоль потока, ось Y — по окружности.",
-            "Перо и диск отлиты за одно целое из ЖС6У. Пазы отсутствуют.",
+            "Перо и диск отлиты за одно целое из ЖС6К. Пазы отсутствуют.",
             f"Площади III–III и I–I равны {mm(model.profiles['РК2', 0]['area'] * 1e6, 3)} и {mm(model.profiles['РК2', 4]['area'] * 1e6, 3)} мм². Отношение 2:1.",
             "Размеры справочные. Галтели перехода требуют уточнения.",
         ]

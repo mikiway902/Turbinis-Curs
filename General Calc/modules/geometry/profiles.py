@@ -4,6 +4,7 @@ import heapq
 import math
 
 import numpy as np
+import pandas as pd
 from scipy.optimize import brentq
 
 from ..config import BOOK_DEFAULTS
@@ -367,6 +368,21 @@ def channel_geometry(profile, pitch, height_in, height_out):
         ),
         geometry_method="closed-solid segment clearance; two-wall medial-axis inscribed circles; height correction outside asin",
     )
+
+
+def rotor_sections(radial, delta):
+    """Пять долей расхода в пределах пера. Кольцо газа до корпуса остаётся полным."""
+    flows = {"in": radial["inlet"], "out": radial["outlet"]}
+    f = np.linspace(0, 1, 5)
+    fields = {"mass_fraction": f}
+    for side, flow in flows.items():
+        tip = flow.r.iloc[-1] - delta
+        if tip <= flow.r.iloc[0]:
+            raise ValueError("Зазор превышает высоту кольца")
+        through_span = np.interp(tip, flow.r, flow.mass)
+        for key in ["r", "beta", "p", "T", "w", "M_w"]:
+            fields[f"{side}_{key}"] = np.interp(f * through_span, flow.mass, flow[key])
+    return pd.DataFrame(fields)
 
 
 def cascade_inputs(r, radials, channel):

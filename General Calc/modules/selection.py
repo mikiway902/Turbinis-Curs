@@ -9,17 +9,16 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import least_squares
 
-from .geometry.cascade import fixed_profiles, profile_quality_reports, section_profile
 from .config import SearchSettings
-from .thermo.cycle import channel_station_balances, cycle_at_flow, fixed_channel
-from .thermo.gas import Bad, balances, nozzle, radial_stage, require_match, upstream
-from .thermo.losses import cascade_loss_review
+from .geometry.cascade import fixed_profiles, profile_quality_reports, section_profile
 from .geometry.profiles import (
     _book_max_inscribed_circle,
     cascade_inputs,
     channel_geometry,
+    rotor_sections,
     ukr_section_properties,
 )
+from .geometry.vinogradov import analytic_walls
 from .reference import (
     ALPHA1_GRID_DEG,
     BLADE_SECTIONS,
@@ -31,7 +30,10 @@ from .reference import (
     ROTOR_AXIAL_ASPECT_GRID,
     STATOR_SPEED_COEFFICIENT_GRID,
 )
-from .geometry.vinogradov import analytic_walls
+from .requirements import project_checks, rotor_fit, rotor_heights_mm
+from .thermo.cycle import channel_station_balances, cycle_at_flow, fixed_channel
+from .thermo.gas import Bad, balances, nozzle, radial_stage, require_match, upstream
+from .thermo.losses import cascade_loss_review
 
 
 # Для каждой пробы из непрерывности определяются четыре высоты, ещё два
@@ -161,7 +163,7 @@ def search_short_rows(settings: SearchSettings, baseline):
         try:
             state = solve_direct_heights(baseline, alpha1, kappa1, kappa2, phi)
             a, b = state["stages"]
-            heights = 1000 * np.array((a["l_c"], a["l_l"], b["l_c"], b["l_l"]))
+            heights = rotor_heights_mm(state["stages"]).ravel()
             gas.update(
                 dict(
                     zip(
@@ -171,7 +173,7 @@ def search_short_rows(settings: SearchSettings, baseline):
                     )
                 )
             )
-            if np.any(heights[[0, 2]] < settings.min_rotor_inlet_mm) or np.any(np.diff(heights) <= 0):
+            if not rotor_fit(heights) or np.any(heights[[0, 2]] < settings.min_rotor_inlet_mm):
                 raise Bad("Высоты меньше минимума или убывают.")
             if a["A_post"] >= b["A1"]:
                 raise Bad("Сужение межступенчатого перехода.")
@@ -191,6 +193,8 @@ def search_short_rows(settings: SearchSettings, baseline):
             try:
                 channel = build_short_channel(settings, state, aspects, settings.max_opening_deg)
                 channel_station_balances(state, channel["stations"])
+                if not project_checks(state, channel, radials).passed.all():
+                    raise Bad("Не выполнены условия по высотам или закону α₁ = const.")
                 templates, counts = resized_profile_inputs(channel, radials)
                 profiles, checks, taper = fixed_profiles(
                     state, radials, channel, templates=templates, counts=counts
@@ -477,8 +481,7 @@ def search_angle_pairs(settings: SearchSettings):
         records.append(row)
         try:
             state = solve_angle_pair(settings, alpha1, alpha2)
-            a, b = state["stages"]
-            heights = 1000 * np.array([a["l_c"], a["l_l"], b["l_c"], b["l_l"]])
+            heights = rotor_heights_mm(state["stages"]).ravel()
             row.update(dict(zip(("РК1 вход, мм", "РК1 выход, мм", "РК2 вход, мм", "РК2 выход, мм"), heights)))
             row.update(
                 {
@@ -487,8 +490,8 @@ def search_angle_pairs(settings: SearchSettings):
                     "Срез сопла, см²": state["nozzle"]["A"] * 1e4,
                 }
             )
-            if np.any(heights[[0, 2]] < settings.min_rotor_inlet_mm):
-                raise Bad("Недостаточная высота на входе РК.")
+            if not rotor_fit(heights) or np.any(heights[[0, 2]] < settings.min_rotor_inlet_mm):
+                raise Bad("Высоты пера меньше минимума или не возрастают.")
             channel = build_short_channel(settings, state, settings.rotor_aspects, settings.max_opening_deg)
             channel_station_balances(state, channel["stations"])
             if not balances(state).passed.all():
@@ -499,6 +502,8 @@ def search_angle_pairs(settings: SearchSettings):
             ]
             if any(not (0 < r["psi_required_min"] <= r["psi_required_max"] <= 1) for r in radial):
                 raise Bad("Радиальный треугольник требует недопустимого коэффициента скорости.")
+            if not project_checks(state, channel, radial).passed.all():
+                raise Bad("Не выполнены условия по высотам или закону α₁ = const.")
         except (ValueError, ArithmeticError, np.linalg.LinAlgError) as error:
             row["Результат"] = str(error)
             continue
@@ -516,9 +521,13 @@ def search_angle_pairs(settings: SearchSettings):
 def vinogradov_inputs(state, radials, channel, design, counts):
     """Параметры потока и положение каждого сечения в новой проточной части."""
     blades = channel["blade_rows"].set_index("name")
+    for stage, radial in zip(state["stages"], radials, strict=True):
+        if "blade_sections" not in radial:
+            radial["blade_sections"] = rotor_sections(radial, stage["delta"])
     result = {}
     for name, streamlines in cascade_inputs(state, radials, channel).items():
         row = blades.loc[name]
+        gap = state["stages"][row.stage - 1]["delta"] if row.kind == "РК" else 0.0
         for flow in streamlines:
             j = flow["section"]
             width = design.loc[(name, j), "bₐ, мм"] * 0.001
@@ -530,8 +539,8 @@ def vinogradov_inputs(state, radials, channel, design, counts):
                 Z=counts[name],
                 pitch=2 * np.pi * flow["radius"] / counts[name],
                 mass_fraction=j / 4,
-                height_in=row.l_in,
-                height_out=row.l_out,
+                height_in=row.l_in - gap,
+                height_out=row.l_out - gap,
                 beta_in_flow=flow["beta_in"],
                 beta_out_actual_flow=flow["beta_out"],
                 x_le_m=x_le,

@@ -12,9 +12,23 @@ from .design import Design
 from .geometry.cascade import profile_quality_reports
 from .geometry.vinogradov import construct, main_sections, roots_on_grid
 from .reference import GEOMETRY
-from .selection import build_short_channel, measure_vinogradov_section, stack_rotors, vinogradov_inputs
+from .requirements import project_checks, rotor_fit, rotor_heights_mm
+from .selection import (
+    build_short_channel,
+    measure_vinogradov_section,
+    stack_rotors,
+    vinogradov_inputs,
+)
 from .thermo.cycle import channel_station_balances, cycle_at_flow
-from .thermo.gas import balances, ds, integral, isentropic_T, nozzle, radial_stage, upstream
+from .thermo.gas import (
+    balances,
+    ds,
+    integral,
+    isentropic_T,
+    nozzle,
+    radial_stage,
+    upstream,
+)
 from .thermo.losses import cascade_loss_review, drawing_schedule
 
 
@@ -127,7 +141,9 @@ def geometry(layout, state):
         axial_velocity_ratios=(k1, k2),
     )
     if min(np.array(layout.heights_mm)[[0, 2]] - settings.min_rotor_inlet_mm) < 0:
-        raise ValueError("Высота на входе РК ниже принятой для проекта")
+        raise ValueError("Высота на входе РК ниже заданной для этой серии сравнений")
+    if not rotor_fit(rotor_heights_mm(state["stages"])):
+        raise ValueError("Высоты пера меньше минимума или не возрастают.")
     channel = build_short_channel(settings, state, settings.rotor_aspects, settings.max_opening_deg)
     channel_station_balances(state, channel["stations"])
     if not balances(state).passed.all():
@@ -135,6 +151,8 @@ def geometry(layout, state):
     radial = [radial_stage(s, state["geometry"], cfg, "alpha_const", points=101) for s in (a, b)]
     if any(not (0 < r["psi_required_min"] <= r["psi_required_max"] <= 1) for r in radial):
         raise ValueError("Недопустимый локальный коэффициент скорости")
+    if not project_checks(state, channel, radial).passed.all():
+        raise ValueError("Не выполнены условия по высотам или закону α₁ = const.")
     return channel, radial
 
 

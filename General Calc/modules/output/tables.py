@@ -4,7 +4,6 @@ import numpy as np
 import pandas as pd
 
 from ..dxf.profiles import CAD_SECTIONS, split_profile
-from ..geometry.profiles import _book_max_inscribed_circle
 
 
 def sample_wall_for_table(points, count=10):
@@ -23,8 +22,8 @@ def rk2_coordinates(profiles):
     coordinate_columns = []
     for section, key, _ in reversed(CAD_SECTIONS):
         profile = profiles["РК2", section]
-        # Уточняем центр на контуре для округления координат до сотых долей мм.
-        center, _ = _book_max_inscribed_circle(profile["polygon"], tolerance=5e-8)
+        # Тот же центр, что на листах профилирования и блиска.
+        center = profile["thickness_circle_center"]
         walls, _, _ = split_profile(profile)
         for side, label in (("suction", "Спинка"), ("pressure", "Корытце")):
             coordinate_points.append(sample_wall_for_table(walls[side]["points"]) - center * 1000)

@@ -324,7 +324,7 @@ class Source:
         self.add_construction()
 
     def vector_angles(self, key, station):
-        return tuple(velocity_angle(self.velocity[key, station, name]) for name in ("C", "W"))
+        return tuple(velocity_angle(self.velocity[key, station, name], station) for name in ("C", "W"))
 
     def add_construction(self):
         """Достраиваем окружности и оси в памяти в координатах пар из файла деталей."""
@@ -780,6 +780,65 @@ def main():
     export_sheet(args.export.resolve(), sdk, bin_dir)
 
 
+def place_labels(app, path, sdk):
+    doc = app.GetDocuments().Open(str(path), False, False)
+    if doc is None:
+        raise RuntimeError(path)
+    try:
+        views = sdk.IKompasDocument2D(doc).GetViewsAndLayersManager().GetViews()
+        profiles, vectors = views.GetView(1), views.GetView(2)
+        scale = profiles.GetScale()
+        symbols = sdk.ISymbols2DContainer(profiles)
+
+        def move(obj, **attrs):
+            commit(
+                assign(obj, **{k: v / scale for k, v in attrs.items()})
+            )
+
+        labels = sdk.IDrawingContainer(profiles).GetDrawingTexts()
+        for i, y in enumerate((581, 572, 572, 572, 438, 428, 428, 428)):
+            move(labels.GetDrawingText(i), Y=y)
+        for i, x in enumerate(CENTERS):
+            move(labels.GetDrawingText(8 + 2 * i), X=x - 44)
+            move(labels.GetDrawingText(9 + 2 * i), X=x + 44)
+        for i, x in ((2, 296), (8, 541)):
+            move(symbols.GetLineDimensions().GetLineDimension(i), X3=x)
+        chord = symbols.GetLineDimensions().GetLineDimension(15)
+        move(chord, Y3=chord.GetY3() * scale - 5)
+        for i in (2, 6, 10):
+            diameter = symbols.GetDiametralDimensions().GetDiametralDimension(i)
+            sdk.IDimensionParams(diameter).SetShelfAngle(80.0)
+            commit(assign(diameter, Angle=80.0))
+        profiles.SetCurrent(True)
+        for i, x, y in [
+            (2, 53, 446),
+            (3, 97, 414),
+            (7, 291, 450),
+            (8, 289, 439),
+            (9, 348, 414),
+            (13, 537, 450),
+            (14, 535, 439),
+            (15, 598, 414),
+        ]:
+            dim = symbols.GetAngleDimensions().GetAngleDimension(i)
+            assign(dim, X3=dim.GetX3(), Y3=dim.GetY3())
+            move(dim, ShelfX=x, ShelfY=y)
+        scale = vectors.GetScale()
+        labels = sdk.IDrawingContainer(vectors).GetDrawingTexts()
+        move(labels.GetDrawingText(0), Y=150)
+        leaders = sdk.ISymbols2DContainer(vectors).GetLeaders()
+        for col, cx in enumerate(CENTERS):
+            move(labels.GetDrawingText(1 + col), Y=142)
+            for i, x, y in ((1, -83, 122), (9, 81, 123)):
+                leader = leaders.GetLeader(col * 12 + i)
+                assign(sdk.IBranchs(leader), X0=(cx + x) / scale, Y0=y / scale)
+                commit(leader)
+        if not doc.Save():
+            raise RuntimeError(path)
+    finally:
+        doc.Close(sdk.constants.kdDoNotSaveChanges)
+
+
 def export_sheet(root, sdk, bin_dir):
     """Проверяет временный лист до замены CDW в каталоге выгрузки."""
     source = Source(root)
@@ -793,6 +852,8 @@ def export_sheet(root, sdk, bin_dir):
                     f"Открыт выходной файл {target}. Закройте его и повторите ячейку экспорта."
                 )
             create(app, path, source, sdk)
+            if source.counts == {"СА2": 34, "РК2": 43}:
+                place_labels(app, path, sdk)
             verify(app, path, source, sdk)
             image = preview(app, bin_dir, path)
         path.replace(target)
@@ -800,6 +861,9 @@ def export_sheet(root, sdk, bin_dir):
         if image:
             (root / "PNG").mkdir(exist_ok=True)
             image.replace(root / "PNG" / "blades_A1.png")
+            folder = root / "PDF" / "Основной"
+            folder.mkdir(parents=True, exist_ok=True)
+            path.with_suffix(".pdf").replace(folder / "Лопатки.pdf")
             print("Предпросмотр — export/PNG/blades_A1.png")
         else:
             print("Предпросмотр пропущен. Для него нужны pdftoppm и конвертер PDF КОМПАС.")

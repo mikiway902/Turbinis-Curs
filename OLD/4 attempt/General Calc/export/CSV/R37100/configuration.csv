@@ -1,0 +1,2 @@
+﻿target_W,pi_k,Ta,pa,Tg,R,eta_pc,eta_burn,eta_mech,eta_gear,sigma_in,sigma_burn,sigma_exhaust,Q_LHV,l0,Tref,g_leak,mu,sigma_mix,delta_rel,delta_min,epsilon,sigma_project_MPa,pback_ratio,phi_nozzle,flight_speed,rho_stage1,rho_stage2,Kn_search_8400,life_h,alloy,density_kg_m3,rpm,D_m,K_blade,K_disk,phi1,phi2,psi1,psi2
+110000,5,288,101300,1250,287.4,0.85,0.98,0.99,0.98,0.98,0.96,0.99,43000000,14.61,288,0.0075,0.9,0.995,0.007,0.0005,1,200,1.05,0.95,0,0.28563557574,0.34676508857,8.6588844048e-06,1000,ЖС6К,8160,37100,0.21628855281,1.8,1.2,0.97,0.97,0.96,0.96

@@ -3,7 +3,7 @@
 import numpy as np
 from scipy.optimize import least_squares
 
-from ..geometry.profiles import _book_inside, _book_max_inscribed_circle, _book_point_distance
+from ..geometry.profiles import _book_inside, _book_point_distance
 from .assembly import sheet_four, sheet_three
 from .blisk import disk_cut, face_view
 from .model import DrawingData
@@ -225,7 +225,7 @@ def unit_stage(model: DrawingData):
     ]
     for (j, key, _), name, x, v in zip(CAD_SECTIONS, names, columns, levels, strict=True):
         rho = local_stage_reaction(
-            model.state["stages"][1], model.state["cfg"], model.radials[1]["sections"].iloc[j]
+            model.state["stages"][1], model.state["cfg"], model.radials[1].get("blade_sections", model.radials[1]["sections"]).iloc[j]
         )
         radius = model.profiles["СА2", j]["radius"] * 1000
         label(s, x, 763, name, 5.8)
@@ -320,7 +320,7 @@ def unit_blisk(model: DrawingData):
         s.line((299, level), (335, level), "AXIS")
         for x in [294, 340]:
             label(s, x, level + (1.0 if j == 0 else -1.4), roman, 3.0)
-        center = 1000 * _book_max_inscribed_circle(p["polygon"], 5e-8)[0]
+        center = 1000 * p["thickness_circle_center"]
         walls, split, directions = split_profile(p)
         _, camber = profile_mean_line(p, split, directions)
         _, _, _, c1, c2, r1, r2 = profile_metal_edges(p)
@@ -355,7 +355,7 @@ def unit_blisk(model: DrawingData):
         grid_table(s, left, 105, rows, [12] + [25.5] * 6, 6.1, 2.55)
     for k, line in enumerate(
         [
-            "Перо и диск отлиты за одно целое из ЖС6У.",
+            "Перо и диск отлиты за одно целое из ЖС6К.",
             "Площадь III–III вдвое больше площади I–I.",
             "Начало координат — центр наибольшей вписанной",
             "окружности. Ось X направлена вдоль потока.",

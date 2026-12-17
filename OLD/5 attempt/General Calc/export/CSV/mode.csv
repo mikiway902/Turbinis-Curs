@@ -1,0 +1,2 @@
+﻿case,rpm,D_mm,alpha1_stage1_deg,alpha1_stage2_deg,kappa1,kappa2,q,height_and_alpha_ok,power_kW,air_kg_s,gas_kg_s,fuel_kg_h,eta_tt_pct,eta_ts_pct,eta_blade_pct,eta_poly_pct,eta_shaft_pct,Hstar_kJ_kg,Lt_kJ_kg,ct_m_s,hl_kJ_kg,hc_eff_kJ_kg,hgap_kJ_kg,hdisc_kJ_kg,gap_mm
+А20-14,37100,199.28454024,11.5,20,1.0733681414,1.1699335215,0.52541928992,False,110,0.62575206682,0.63434344162,47.824255077,88.05,84.271661567,88.77861432,86.070774425,19.256551536,433.5032315,381.69959534,202.05824278,13.789276791,19.945625669,17.010059686,3.5031473683,0.25

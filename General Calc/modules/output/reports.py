@@ -25,6 +25,7 @@ from ..mechanics.strength import (
     lm_parameter,
     lm_sigma,
     mechanical_trapezoid_sections,
+    ukr_gas_loads,
 )
 
 
@@ -86,7 +87,7 @@ def radial_tables(state, radials, channel, profiles):
         rotor_profiles = [profiles[rotor, j] for j in range(5)]
         sa_r1 = [p["radius"] for p in stator_profiles]
         rk_r2 = [p["radius"] for p in rotor_profiles]
-        rk_r1 = rd["sections"]["in_r"]
+        rk_r1 = rd.get("blade_sections", rd["sections"])["in_r"]
         blade = channel_blades.loc[stator]
         r0_hub = blade.rtip - blade.l_in
         # На входе СА используется та же массово-площадная привязка, что в cascade_inputs.
@@ -117,8 +118,9 @@ def radial_tables(state, radials, channel, profiles):
                     "α₀, °": np.interp(r0, sa_r0, [p["beta_in"] for p in cascade_specs[stator]]),
                     "α₁л, °": np.interp(r1, sa_r1, [p["beta_out_metal"] for p in stator_profiles]),
                     "α₁, °": np.interp(r1, inlet.r, inlet.alpha),
-                    "β₁л, °": np.interp(r1, rk_r1, [p["beta_in_metal"] for p in rotor_profiles]),
-                    "β₁, °": np.interp(r1, inlet.r, inlet.beta),
+                    "β₁л, °": rotor_profiles[int(4 * f)]["beta_in_metal"],
+                    "r₁ РК, мм": rk_r1.iloc[int(4 * f)] * 1000,
+                    "β₁, °": rotor_profiles[int(4 * f)]["beta_in_flow"],
                     "β₂л, °": np.interp(r2, rk_r2, [p["beta_out_metal"] for p in rotor_profiles]),
                     "β₂, °": np.interp(r2, outlet.r, outlet.beta),
                 }
@@ -157,7 +159,7 @@ def radial_tables(state, radials, channel, profiles):
     )
 
     radial_sections = pd.concat(
-        [rd["sections"].assign(Ступень=i) for i, rd in enumerate(radials, 1)], ignore_index=True
+        [rd.get("blade_sections", rd["sections"]).assign(Ступень=i) for i, rd in enumerate(radials, 1)], ignore_index=True
     )
 
     radial_distribution = {
@@ -196,7 +198,7 @@ def profile_angle_table(profiles):
     return profile_angles
 
 
-def strength_tables(state, profiles, strength, requirements):
+def strength_tables(state, profiles, strength, requirements, radials=None):
     detail_keys = (
         "geometry_table",
         "chebyshev_table",
@@ -220,10 +222,24 @@ def strength_tables(state, profiles, strength, requirements):
         torque = rotor["Z"] * np.trapezoid(span.r * span.qy, span.r)
         stage = state["stages"][i - 1]
         euler = stage["G"] * stage["Lu"] / rotor["omega"]
+        # Сечение пера заканчивается под зазором. Сравнение по Эйлеру требует
+        # интеграла по всему газовому кольцу. В нагрузку металла эту часть не вносим.
+        extra = 0.0
+        flow = radials[i - 1] if radials is not None else {}
+        tip = span.r.iloc[-1]
+        wall = flow["outlet"].r.iloc[-1] if flow else tip
+        if "blade_sections" in flow and wall > tip:
+            np.testing.assert_allclose(wall - tip, stage["delta"], atol=1e-10, rtol=0)
+            r = np.linspace(tip, wall, 301)
+            _, qy = ukr_gas_loads(r, stage, flow, rotor["Z"], state["cfg"], "radial")
+            extra = rotor["Z"] * np.trapezoid(r * qy, r)
         checks.append(
             {
                 "РК": i,
                 "Момент по нагрузке, Н·м": torque,
+                "Момент кольцевой полосы над пером, Н·м": extra,
+                "Момент по полному кольцу, Н·м": torque + extra,
+                "Невязка по полному кольцу, Н·м": torque + extra - euler,
                 "Момент по Эйлеру, Н·м": euler,
                 "Отличие момента, %": 100 * (torque / euler - 1),
                 "N на свободном конце, Н": span.N.iloc[-1],
