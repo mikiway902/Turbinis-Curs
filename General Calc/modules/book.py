@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .config import BOOK_DEFAULTS, Config, DiskGeometry
+from .dxf.profiles import edge_chord, profile_metal_edges
 from .efficiency import metrics
 from .geometry.cascade import geometry_id, rotor_taper_report
 from .geometry.vinogradov import fit_section
@@ -46,18 +47,31 @@ TRIAL_DISK = replace(DISK, hub_widths=(24.0, DISK.hub_widths[1]), web_widths=(DI
 class Row:
     count: int
     width_mm: tuple[float, float]
-    stagger_deg: tuple[float, float]
     wedge_deg: float
-    incidence_deg: float = 0.0
+    stagger_deg: tuple[float, float] | None = None
+    chord_mm: tuple[float, float] | None = None
+    incidence_deg: tuple[float, float] = (0.0, 0.0)
     root_mm2: float | None = None
+
+    def section(self, fraction):
+        """СА задаётся установкой, РК — хордой b = bа / sin γ (ч. 1, с. 82)."""
+        width = np.interp(fraction, [0, 1], self.width_mm)
+        if self.chord_mm is None:
+            angle = np.interp(fraction, [0, 1], self.stagger_deg)
+        else:
+            chord = np.interp(fraction, [0, 1], self.chord_mm)
+            if not 0 < width < chord:
+                raise ValueError("Для РК требуется 0 < bа < b")
+            angle = np.degrees(np.arcsin(width / chord))
+        return width / 1000, angle, np.interp(fraction, [0, 1], self.incidence_deg)
 
 
 # Размеры от втулки к периферии. Корневые площади — вход геометрии, без подбора по запасу.
 ROWS = {
-    "СА1": Row(20, (12, 12), (17.3, 15.2), 30),
-    "РК1": Row(39, (10, 8.6), (35, 22), 10, 4, 44.6950080243),
-    "СА2": Row(29, (10.45, 10.45), (22.8, 19.0), 28),
-    "РК2": Row(37, (12.5, 10.5), (39.5, 26.5), 10, 2, 34.4267969018),
+    "СА1": Row(20, (12, 12), 30, stagger_deg=(17.3, 15.2)),
+    "РК1": Row(39, (10, 8.6), 10, chord_mm=(21.6, 20.5), incidence_deg=(10, 4), root_mm2=44.6950080243),
+    "СА2": Row(29, (10.45, 10.45), 28, stagger_deg=(22.8, 19.0)),
+    "РК2": Row(37, (12.5, 7.8), 10, chord_mm=(22.4, 21.6), incidence_deg=(2, 2), root_mm2=34.4267969018),
 }
 
 
@@ -119,16 +133,16 @@ def build_profiles(t, design):
             s["height_in"] -= delta
             s["height_out"] -= delta
         inp = design.loc[key]
+        width, angle, incidence = row.section(f)
         spec = dict(
             s,
-            bax=np.interp(f, [0, 1], row.width_mm) / 1000,
+            bax=width,
             rLE=inp["Радиус входной кромки, мм"] / 1000,
             rTE=inp["Радиус выходной кромки, мм"] / 1000,
-            beta_in_metal=s["beta_in_flow"] + row.incidence_deg,
+            beta_in_metal=s["beta_in_flow"] + incidence,
             trailing_wedge_deg=4,
         )
         area = None if row.root_mm2 is None else row.root_mm2 * (1 - f / 2) * 1e-6
-        angle = np.interp(f, [0, 1], row.stagger_deg)
         try:
             candidate = fit_section(spec, area, angle, row.wedge_deg, area is not None)
             profiles[key] = measure_vinogradov_section(candidate, spec)
@@ -162,6 +176,9 @@ def profile_report(profiles, cfg):
                 "Высота на выходе, мм": 1000 * p["height_out"],
                 "F, мм²": p["area"] * 1e6,
                 "bа, мм": p["bax"] * 1000,
+                "b на чертеже, мм": edge_chord(profile_metal_edges(p)[0])[0],
+                "Угол входа по металлу, °": p["beta_in_metal"],
+                "Макс. толщина, мм": p["maximum_thickness_m"] * 1000,
                 "Установка, °": p["stagger_deg"],
                 "Затылочный угол, °": p["gamma_back_deg"],
                 "Горло, мм": p["throat_m"] * 1000,
@@ -176,7 +193,13 @@ def profile_report(profiles, cfg):
                 "Ориентир cmax/b": BOOK_DEFAULTS[key],
             }
         )
-    return pitch.merge(pd.DataFrame(detail), on=["Венец", "Сечение"], validate="one_to_one")
+    report = pitch.merge(pd.DataFrame(detail), on=["Венец", "Сечение"], validate="one_to_one")
+    for name, group in report.groupby("Венец"):
+        chords = group.sort_values("Сечение")[["b, мм", "b на чертеже, мм"]]
+        direction = 1 if name.startswith("СА") else -1
+        if not (direction * np.diff(chords, axis=0) > 0).all():
+            raise ValueError(f"{name}. Нарушено изменение хорды от втулки к периферии")
+    return report
 
 
 def _requirements(grade):

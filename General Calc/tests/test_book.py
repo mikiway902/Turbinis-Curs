@@ -61,7 +61,10 @@ class BookTests(unittest.TestCase):
         stator = profiles[profiles["Венец"] == "СА1"]
         np.testing.assert_allclose(stator["ζ кромки"], 0.2 * stator["s₂/a"])
         self.assertTrue(profiles["Затылочный угол, °"].between(5, 15).all())
-        self.assertTrue(profiles["Фактическое t/b"].between(0.7, 0.85).all())
+        # Ч. 1, с. 82–83. Уменьшенный относительный шаг допустим у корней РК.
+        root = profiles["Венец"].str.startswith("РК") & profiles["Сечение"].eq(0)
+        self.assertTrue(profiles.loc[~root, "Фактическое t/b"].between(0.7, 0.85).all())
+        self.assertTrue(profiles.loc[root, "Фактическое t/b"].between(0.65, 0.70).all())
         self.assertLess(profiles["Ошибка угла горла, °"].abs().max(), 1e-7)
         self.assertTrue(
             (self.tables["schedule"]["Мин. осевой зазор по профилям, мм"].dropna() > 0).all()
@@ -80,11 +83,28 @@ class BookTests(unittest.TestCase):
                 blade["r, мм"].iloc[-1] - blade["r, мм"].iloc[0], blade["Высота на выходе, мм"].iloc[0]
             )
 
+    def test_chords_and_section_areas(self):
+        profiles = self.tables["profiles"]
+        root_areas = {"РК1": 44.6950080243, "РК2": 34.4267969018}
+        for name, group in profiles.groupby("Венец"):
+            group = group.sort_values("Сечение")
+            np.testing.assert_array_equal(group["Сечение"], np.arange(5))
+            chord = group["bа, мм"] / np.sin(np.radians(group["Установка, °"]))
+            np.testing.assert_allclose(chord, group["b, мм"], atol=1e-10, rtol=0)
+            sign = -1 if name in root_areas else 1
+            for col in ("b, мм", "b на чертеже, мм"):
+                self.assertTrue((sign * np.diff(group[col]) > 0).all(), (name, col))
+            if name in root_areas:
+                np.testing.assert_allclose(
+                    group["F, мм²"], root_areas[name] * np.linspace(1, 0.5, 5), atol=1e-7, rtol=0
+                )
+                self.assertLessEqual(group["Местное расширение"].max(), 1 + 1e-8)
+
     def test_blades_and_disk_loads(self):
         b, d = self.tables["blades"], self.tables["disks"]
         self.assertTrue((b.K_tension >= 1.8).all())
         self.assertTrue((b.total_MPa > b.tension_MPa).all())
-        np.testing.assert_allclose(b.total_MPa, [188.36, 205.98], atol=0.01)
+        np.testing.assert_allclose(b.total_MPa, [196.21, 211.43], atol=0.01)
         np.testing.assert_allclose(b.N_blade_N * b.Z, d.sr_rim_MPa * 2 * np.pi * d.r_rim_mm * d.width_mm)
         np.testing.assert_allclose(d.force_error_N, 0.0, atol=1.0e-6)
         np.testing.assert_allclose(d.peak_MPa, d.max_hole_MPa)
