@@ -2,9 +2,19 @@
 
 Курсовой проект · Газовая динамика, профилирование и прочность · Python и Jupyter
 
-**[Открыть расчёт](<General Calc/TVD_1CBK_2st_10000h-General-changes-wide2.ipynb>)** · **[Чертежи КОМПАС-3D](#чертежи-компас-3d)** · [Четыре расчётных листа в PDF](<General Calc/export/PDF/Основной/course_drawings.pdf>) · [Чертежи 1:1](<General Calc/export/PDF/1TO1/course_drawings_1TO1.pdf>) · [Запуск](#запуск) · [Документация](<General Calc/docs/README.md>) · [Модули Python](<General Calc/modules/README.md>)
+**[Рабочий расчёт](<General Calc/Turbine-book.ipynb>)** · [Сводка и прежний расчёт чертежей](<General Calc/TVD_1CBK_2st_10000h-General-changes-wide2.ipynb>) · **[Чертежи КОМПАС-3D](#чертежи-компас-3d)** · [Четыре расчётных листа в PDF](<General Calc/export/PDF/Основной/course_drawings.pdf>) · [Чертежи 1:1](<General Calc/export/PDF/1TO1/course_drawings_1TO1.pdf>) · [Запуск](#запуск) · [Документация](<General Calc/docs/README.md>) · [Модули Python](<General Calc/modules/README.md>)
 
 Для двигателя с центробежным компрессором рассчитаны две ступени турбины. В каждой ступени рабочие лопатки и диск образуют единую деталь — блиск. Для обоих колёс задано отношение площадей сечений пера у втулки и на периферии **2:1**.
+
+## Два открытых блиска при зазоре 0,25 мм
+
+**При 37 100 об/мин получено 90,20 % полного КПД с заданными φ = 0,97 и ψ = 0,96.** Перья проходят предварительную проверку, оба диска ниже предела текучести. Ресурс 1 000 ч не подтверждён. У первого обода запас 0,993 при принятой температуре, а для холодных зон не хватает данных по ЖС6К.
+
+**[Вариант ЖС6У с изменённой формой дисков](<General Calc/docs/project/BLISK_TEMPERATURE.md>)** сохраняет расчётный КПД. При принятых температурах центров 750 и 700 К и условной длительной прочности от 600 МПа в холодных зонах минимальные запасы дисков равны 1,40 и 1,54. Данных для подтверждения ресурса пока недостаточно.
+
+[Сверка с учебниками и ограничения](<General Calc/docs/project/BOOK90.md>) · [Ведомости](<General Calc/export/CSV/BOOK90/>) · [Проверка дисков](<General Calc/export/CSV/BOOK90/disks.csv>)
+
+Чертежи и номинальный режим ниже относятся к исходным 30 700 об/мин. Для рабочего варианта пересчитаны профили и нагрузки, чертежи для него не выпускались.
 
 ## Чертежи КОМПАС-3D
 
@@ -54,10 +64,10 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 cd "General Calc"
 python -m unittest discover -s tests -v
-python -m jupyterlab TVD_1CBK_2st_10000h-General-changes-wide2.ipynb
+python -m jupyterlab Turbine-book.ipynb
 ```
 
-В JupyterLab выберите **Restart Kernel and Run All Cells**. Режим задаётся в §1, характеристики профилей загружаются из [CSV для 20 сечений](<General Calc/Виноградов/Параметры профилей.csv>). Для обновления CDW и TBL нужен установленный КОМПАС-3D с SDK для Linux. [Как собрать чертёж и таблицу отдельно](<General Calc/modules/README.md#экспорт-и-проверка>).
+В JupyterLab выберите **Restart Kernel and Run All Cells**. Режим задаётся в §1, характеристики профилей загружаются из [CSV для 20 сечений](<General Calc/Виноградов/Параметры профилей.csv>). Выгрузка рабочего расчёта ограничена папкой `export/CSV/BOOK90`. Для обновления прежних CDW и TBL нужен установленный КОМПАС-3D с SDK для Linux. [Как собрать чертёж и таблицу отдельно](<General Calc/modules/README.md#экспорт-и-проверка>).
 
 ## Карта проекта
 

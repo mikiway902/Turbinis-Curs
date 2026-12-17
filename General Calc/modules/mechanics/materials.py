@@ -53,6 +53,9 @@ ZHS6K_SOURCE = (
 ZHS6K_URL = "https://djvu.online/file/VFveSPQ4Ogpea"
 
 # Табл. 15. Табл. 21 относится к направленной структуре и здесь не применяется.
+# Кишкин и др., табл. 14. Нижние границы диапазонов σ0,2, МПа при T в К.
+ZHS6U_YIELD = np.array([[293.15, 800.0], [1173.15, 660.0], [1248.15, 520.0], [1273.15, 470.0]])
+
 ZHS6U_RUPTURE_DATA = pd.DataFrame(
     [
         (760.0, 1000.0, 660.0),
@@ -133,3 +136,41 @@ LEGACY_LM_POINTS = np.array(
         (26.0, 100.0),
     ]
 )
+
+
+# Писаренко, Яковлев, Матвеев. Справочник по сопротивлению материалов,
+# 1988, с. 174, табл. 15, ЖС6К. https://djvu.online/file/EUGuhYhlQWsJT
+# Температуры в самой таблице в К. Не объединять с другой таблицей в °C.
+# T, σ0.2, σ100, σ1000 (МПа).
+ZHS6K_HANDBOOK = np.array([
+    [293, 850, np.nan, np.nan],
+    [1073, 840, 520, 380],
+    [1173, 520, 320, 160],
+    [1273, 320, 150, 65],
+    [1303, 260, 120, np.nan],
+])
+
+
+def zhs6k_lm_points(constant):
+    """Узлы P/1000 и длительной прочности по табл. 15 без экстраполяции."""
+    return np.array(sorted(
+        (temp * (constant + np.log10(hours)) / 1000, stress)
+        for temp, _, s100, s1000 in ZHS6K_HANDBOOK
+        for hours, stress in [(100, s100), (1000, s1000)]
+        if np.isfinite(stress)
+    ))
+
+
+def zhs6k_properties(T, *, flat=False):
+    """Приближённые термоупругие свойства ЖС6К, см. docs/project/eta90/ZHS6K.md."""
+    c = np.asarray(T) - 273.15
+    if np.any((c < 100) | (c > 1000)):
+        raise ValueError("Вне таблицы 39 Р. Заббарова")
+    alpha = (
+        np.interp(c, [100, 300, 500, 700, 800, 900, 1000], [10.8, 12.1, 13.5, 14.2, 14.7, 15.2, 15.9])
+        * 1.0e-6
+    )
+    # Учебная аппроксимация Е при 20 и 800 °C. Две гипотезы выше 800 °C.
+    Te = np.minimum(c, 800.0) if flat else c
+    E = 1e9 * (220.0 - (Te - 20.0) * (220.0 - 169.0) / 780.0)
+    return E, np.full_like(c, 0.30, dtype=float), alpha * (c - 20.0)

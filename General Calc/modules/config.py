@@ -17,7 +17,7 @@ class Config:
     eta_gear: float = 0.98
     sigma_in: float = 0.98
     sigma_burn: float = 0.96
-    sigma_exhaust: float = 0.99
+    sigma_exhaust: float = 1.0
     Q_LHV: float = 43000000.0  # Дж/кг, 2014, табл. 2, с. 21
     l0: float = 14.61
     Tref: float = 288.0  # температура определения Q; T топлива принято = Tref
@@ -25,9 +25,9 @@ class Config:
     phi: tuple[float, float] = (0.97, 0.97)
     psi: tuple[float, float] = (0.96, 0.96)
     mu: float = 0.90
-    sigma_mix: float = 0.995
-    delta_rel: float = 0.007
-    delta_min: float = 0.0005  # выбран нижний ориентир для малых турбин; не тепловой расчёт
+    sigma_mix: float = 1.0
+    delta_rel: float = 0.0
+    delta_min: float = 0.00025  # рабочий радиальный зазор, м
     epsilon: float = 1.0
     Kn: float = 6.8e-6  # МПа / [(об/мин)^2 м²], 2006, с. 55–57
     sigma_project_MPa: float = 200.0  # 2006 с.57 / 2014 с.49: верх обычного предварительного интервала
@@ -78,7 +78,13 @@ class Config:
             raise ValueError("Некорректные температуры, давления или зазор")
 
 
+# Исходная геометрия чертежей на 30 700 об/мин. Параметры сохранены для
+# воспроизведения этого варианта. Для рабочего расчёта см. modules.book.
 DEFAULT_CONFIG = Config(
+    sigma_exhaust=0.99,
+    sigma_mix=0.995,
+    delta_rel=0.007,
+    delta_min=0.0005,
     rho_stage1=0.19460382006761426,
     rho_stage2=0.2323782218109361,
     phi=(0.9030216288173786, 0.9290068576074574),

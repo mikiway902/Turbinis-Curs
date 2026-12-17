@@ -8,6 +8,7 @@ from scipy.optimize import brentq, least_squares
 
 from .gas import (
     Bad,
+    balances,
     h,
     integral,
     inv_h,
@@ -79,6 +80,54 @@ def cycle_at_flow(geometry, up, back_pressure, p21, G, cfg, *, axial_exit, diame
         geometry=np.array([n, Dk, a1, a2, k1, k2, q]),
         cfg=cfg,
     )
+
+
+def solve_fixed_rings(cfg, *, diameter_m, rpm, q, heights_m, exits):
+    """Расход, две реакции, углы СА и отношения осевых скоростей из семи условий.
+    Ограничения — мощность, четыре высоты и два угла выхода. КПД из решения.
+    """
+    cfg.validate()
+    D = diameter_m
+    heights_m = np.asarray(heights_m, dtype=float)
+    up = upstream(cfg)
+    pb = cfg.pa * cfg.pback_ratio
+    p21 = up["p_g"] / (up["p_g"] / pb) ** q
+
+    def state(x):
+        air, r1, r2, a1, a2, k1, k2 = x
+        case = replace(cfg, rho_stage1=r1, rho_stage2=r2)
+        geom = (rpm, D, a1, a2, k1, k2, q)
+        return cycle_at_flow(
+            geom, up, pb, p21, air, case, axial_exit=False, diameters=(D - heights_m).reshape(2, 2)
+        )
+
+    def residual(x):
+        t = state(x)
+        stages = t["stages"]
+        heights = np.array([s[k] for s in stages for k in ("l_c", "l_l")])
+        angles = np.array([s["a2"] for s in stages])
+        err = np.r_[t["power_W"] / cfg.target_W - 1, heights / heights_m - 1, (angles - exits) / 20]
+        return err
+
+    fit = least_squares(
+        residual,
+        [0.57, 0.286, 0.347, 5.9, 9.95, 1.074, 1.115],
+        bounds=(
+            [0.4, 0.02, 0.02, 4, 4, 0.65, 0.65],
+            [1.6, 0.68, 0.68, 30, 30, 1.5, 1.5],
+        ),
+        xtol=1e-12,
+        gtol=1e-12,
+        ftol=1e-12,
+    )
+    if not fit.success or np.max(np.abs(fit.fun)) > 1.0e-9:
+        raise ValueError(f"Нет решения в заданных пределах, невязки {fit.fun}")
+    t = state(fit.x)
+    t["cfg"].validate()
+    t.update(nozzle=nozzle(t["stages"][-1], t["G"], D, t["cfg"], area=None), exit_area_given=None)
+    if not balances(t).passed.all():
+        raise ValueError("Нарушен баланс цикла")
+    return t
 
 
 def nominal_state(geometry, cfg, *, axial_exit=False):

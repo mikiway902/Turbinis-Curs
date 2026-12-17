@@ -63,15 +63,20 @@ def blade_result(i, state, all_profiles, radials, strength, disk, requirements, 
             )
         )
     tmax = candidate_temperature_bound(radials[i - 1], state["stages"][i - 1], state["cfg"])["upper_K"]
-    values = pd.DataFrame(
-        _candidate_lm_rows(
-            i,
-            [{k: v for k, v in d.items() if k != "rotor"} for d in data],
-            {"upper_K": tmax},
-            requirements,
-            requirements["curve_points"],
+    if requirements["curve_points"] is None:
+        # Например, для ЖС6К запас можно оценить по номограмме на заданное время.
+        # Силы и напряжения не требуют кривой Ларсона — Миллера.
+        values = pd.DataFrame(data)
+    else:
+        values = pd.DataFrame(
+            _candidate_lm_rows(
+                i,
+                [{k: v for k, v in d.items() if k != "rotor"} for d in data],
+                {"upper_K": tmax},
+                requirements,
+                requirements["curve_points"],
+            )
         )
-    )
     np.testing.assert_allclose(N[0], rotor["span"].N.iloc[0], rtol=0.01)
     return dict(
         data=values,
@@ -128,19 +133,19 @@ def mesh(disk, b, n):
     return x * 0.001, np.interp(x, r, h) * 0.001
 
 
-def disk_passes(disk, b, T0, Tm, n, *, grid=None):
+def disk_passes(disk, b, T0, Tm, n, *, grid=None, properties=alloy):
     """Два решения задачи плоского напряжённого состояния, СИ."""
     r, h = mesh(disk, b, n) if grid is None else grid
     a, z = r[:-1], r[1:]
     width = (h[:-1] + h[1:]) / 2
     temperature = lambda x: T0 + (Tm - T0) * (x / r[-1]) ** 2
     T = temperature(r)
-    E, nu, _ = alloy((T[:-1] + T[1:]) / 2)
-    theta = alloy(T)[2]
+    E, nu, _ = properties((T[:-1] + T[1:]) / 2)
+    theta = properties(T)[2]
     # Интеграл тепловой деформации от внутренней границы каждого кольца.
     g, w = np.polynomial.legendre.leggauss(5)
     x = (z[:, None] + a[:, None] + (z - a)[:, None] * g) / 2
-    I = ((alloy(temperature(x))[2] * x) @ w) * (z - a) / 2
+    I = ((properties(temperature(x))[2] * x) @ w) * (z - a) / 2
     # Столбцы I и II. У II нет вращения и температурной деформации.
     B = np.array([b["rho"] * b["omega"] ** 2, 0.0])
     strain = theta[:, None] * [1.0, 0.0]
@@ -172,7 +177,7 @@ def equivalent(sr, st):
 
 
 def disk_case(disk, b, T0, Tm, n, load=1.0, *, requirements):
-    r, h, T, fields = disk_passes(disk, b, T0, Tm, n)
+    r, h, T, fields = disk_passes(disk, b, T0, Tm, n, properties=requirements.get("disk_properties", alloy))
     traction = load * b["N"] * b["Z"] / (2 * np.pi * b["R"] * b["width"])  # Н/мм²
     k = (traction - fields[-1, 0, 0]) / fields[-1, 0, 1]
     sr, st = (fields[:, :, 0] + k * fields[:, :, 1]).T
@@ -191,8 +196,13 @@ def disk_case(disk, b, T0, Tm, n, load=1.0, *, requirements):
     # Отдельная оценка свободной кромки отверстия с σn = 0.
     limit = np.fmax(eq, np.abs(local))
     req = requirements
-    P = T * (req["C_LM"] + np.log10(req["life_hours"]))
-    allow = lm_sigma(P, req["curve_points"])
+    if req["curve_points"] is None:
+        # Для нового сплава может быть известно только термоупругое поведение диска.
+        # Без кривой длительной прочности сохраняем напряжения и статус «неполные данные».
+        allow = np.full_like(T, np.nan)
+    else:
+        P = T * (req["C_LM"] + np.log10(req["life_hours"]))
+        allow = lm_sigma(P, req["curve_points"])
     margin = allow / np.where(limit > 0, limit, np.nan)
     table = pd.DataFrame(
         dict(
@@ -260,7 +270,7 @@ def disk_case(disk, b, T0, Tm, n, load=1.0, *, requirements):
     return table, info
 
 
-def disk_fem(disk, b, T0, Tm, n):
+def disk_fem(disk, b, T0, Tm, n, *, properties=alloy):
     """Независимый расчёт перемещений кольцевыми конечными элементами."""
     from scipy.linalg import solve_banded
 
@@ -274,7 +284,7 @@ def disk_fem(disk, b, T0, Tm, n):
     for t in (0.5 - 1 / np.sqrt(12), 0.5 + 1 / np.sqrt(12)):
         x = r[:-1] + t * length
         dv = x * (h[:-1] + t * np.diff(h)) * length / 2
-        E, v, eth = alloy(temp(x))
+        E, v, eth = properties(temp(x))
         D = E / (1 - v * v)
         for i, (Ni, di) in enumerate(((1 - t, -1 / length), (t, 1 / length))):
             a = slice(i, i + len(x))
@@ -283,7 +293,7 @@ def disk_fem(disk, b, T0, Tm, n):
         off += dv * D * (-1 / length**2 + v * (1 - 2 * t) / (x * length) + (1 - t) * t / x**2)
     u = np.r_[0.0, solve_banded((1, 1), [np.r_[0.0, off[1:]], diag[1:], np.r_[off[1:], 0.0]], rhs[1:])]
     x = (r[:-1] + r[1:]) / 2
-    E, v, eth = alloy(temp(x))
+    E, v, eth = properties(temp(x))
     er = np.diff(u) / length - eth
     et = (u[:-1] + u[1:]) / (2 * x) - eth
     return np.column_stack((er + v * et, et + v * er)) * (E / (1 - v**2) * 1e-6)[:, None]
@@ -299,7 +309,7 @@ def solve_disks(blades, disk, requirements, center_t, rim_t, subdivisions):
         disk_tables[i] = d.assign(rotor=i)
         disk_info.append(dict(rotor=i, **info))
         finer, ref = disk_case(disk, b, center, rim, 2 * n, requirements=requirements)
-        fem = disk_fem(disk, b, center, rim, n)
+        fem = disk_fem(disk, b, center, rim, n, properties=requirements.get("disk_properties", alloy))
         err = np.abs(fem - d[["sr", "st"]].to_numpy().reshape(-1, 2, 2).mean(axis=1))
         delta = abs(info["peak_MPa"] - ref["peak_MPa"])
         disk_checks.append(

@@ -377,7 +377,9 @@ def cascade_inputs(r, radials, channel):
         rd = radials[i - 1]
         kind = blade.kind
         parts = []
-        for j, row in rd["sections"].iterrows():
+        # Статор охватывает газовое кольцо, открытое РК заканчивается под зазором.
+        sections = rd.get("blade_sections", rd["sections"]) if kind == "РК" else rd["sections"]
+        for j, row in sections.iterrows():
             if kind == "СА":
                 if i == 1:
                     beta_in = 90.0

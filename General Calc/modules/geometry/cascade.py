@@ -169,6 +169,13 @@ def profile_quality_reports(profiles, *, taper_targets=None):
                 "Замечания": ", ".join(problems),
             }
         )
+    return pd.DataFrame(quality), rotor_taper_report(profiles, taper_targets)
+
+
+def rotor_taper_report(profiles, taper_targets=None):
+    """Проверка площадей и кромок по заданию, независимо от критериев подбора."""
+    if taper_targets is None:
+        taper_targets = {}
     taper = []
     for name in ("РК1", "РК2"):
         areas = np.array([profiles[name, j]["area"] for j in range(5)])
@@ -187,7 +194,7 @@ def profile_quality_reports(profiles, *, taper_targets=None):
                 "Цель достигнута": np.isclose(ratio, target, rtol=1e-9, atol=0.0),
             }
         )
-    return pd.DataFrame(quality), pd.DataFrame(taper)
+    return pd.DataFrame(taper)
 
 
 def geometry_id(channel, profiles, stages=None):

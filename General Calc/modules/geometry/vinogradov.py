@@ -5,7 +5,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
-from scipy.optimize import brentq
+from scipy.optimize import brentq, newton
+from shapely.geometry import Polygon
 
 from ..config import ROTOR_AREA_RATIO
 from .curves import (
@@ -505,3 +506,43 @@ def main_sections(reference, design, rotor_area_ratio=ROTOR_AREA_RATIO):
             sections[key] = build(key, ratio)
         np.testing.assert_allclose([sections[key].area for key in keys], targets, atol=0.0, rtol=1e-9)
     return sections
+
+
+def fit_section(spec, area, gamma, wedge, rotor):
+    """Угол замыкает горло. Дуги корыта замыкают площадь пера."""
+
+    def make(x, k):
+        return construct(spec, gamma, wedge, x, k)
+
+    goal = spec["beta_out_actual_flow"]
+    for add in (0.0, 1.5, 4.0, -1.0):
+        try:
+            angle = newton(
+                lambda x: make(x, 1.0).angle - goal,
+                goal + (3 if rotor else 1) + add,
+                tol=1.0e-9,
+                maxiter=12,
+            )
+            break
+        except (ValueError, RuntimeError):
+            continue
+    else:
+        raise ValueError("Не найден угол горла")
+    ratios = [7.0]
+    if rotor:
+        ratios = list(
+            roots_on_grid(lambda k: make(angle, k).area / area - 1, np.geomspace(0.04, 30.0, 16))
+        )
+    tol = spec["bax"] / 160**2
+    for k in reversed(ratios):
+        sec = make(angle, k)
+        su, pr = analytic_walls(sec, tol)
+        if min(np.diff(su[:, 0]).min(), np.diff(pr[:, 0]).min()) < -1e-12:
+            continue
+        p = np.vstack([su, pr[-2::-1]])
+        solid = Polygon(p)
+        throat = sec.blade.metadata["throat_m"]
+        if not solid.is_valid or solid.distance(Polygon(p + [0, spec["pitch"]])) + 2 * tol < throat:
+            continue
+        return sec
+    raise ValueError("Не найдена площадь без перекрытия горла")

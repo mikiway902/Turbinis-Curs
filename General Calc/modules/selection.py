@@ -77,12 +77,19 @@ def solve_direct_heights(baseline, alpha1, kappa1, kappa2, phi):
 
 
 def build_short_channel(settings: SearchSettings, state, rotor_aspects, opening_deg):
-    initial = pd.DataFrame(CHANNEL_NODES, columns=["station", "x", "rhub", "rtip", "A"]).set_index("station")
-    casing = state["geometry"][1] / 2
     a, b = state["stages"]
     heights = (a["l_c"], a["l_l"], b["l_c"], b["l_l"])
     stator_aspects = settings.stator_axial_aspects
     widths = np.array(heights) / [stator_aspects[0], rotor_aspects[0], stator_aspects[1], rotor_aspects[1]]
+    return channel_at_widths(state, widths, opening_deg)
+
+
+def channel_at_widths(state, widths, opening_deg):
+    """Меридиональное сечение по четырём осевым ширинам в метрах."""
+    initial = pd.DataFrame(CHANNEL_NODES, columns=["station", "x", "rhub", "rtip", "A"]).set_index("station")
+    casing = state["geometry"][1] / 2
+    a, b = state["stages"]
+    heights = (a["l_c"], a["l_l"], b["l_c"], b["l_l"])
     x0 = initial.x.to_numpy()
     steps = np.diff(x0)
     steps[[0, 2, 5, 7]] = widths
