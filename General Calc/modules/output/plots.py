@@ -284,7 +284,7 @@ def plot_material(strength, points_lm):
     )
     for i, g in strength["table"].groupby("rotor"):
         row = g.iloc[0]
-        ax.scatter(row["P_K"] / 1000, row["allowable_MPa"], marker="x", s=45, label=f"РК{i}, 10 000 ч")
+        ax.scatter(row["P_K"] / 1000, row["allowable_MPa"], marker="x", s=45, label=f"РК{i}, {row['life_hours']:g} ч")
     ax.set(xlabel="P / 1000, K", ylabel="Напряжение, МПа")
     ax.grid(alpha=0.2)
     ax.legend(fontsize=8)

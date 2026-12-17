@@ -1,4 +1,4 @@
-"""Проверка номинала 37f6bb9 без импорта расчётных модулей. Пишет только рядом с собой."""
+"""Проверка номинала по выгрузке без импорта расчётных модулей. Пишет только рядом с собой."""
 
 from math import asin, atan2, cos, degrees, exp, hypot, log, pi, radians, sin, sqrt
 from pathlib import Path
@@ -434,7 +434,7 @@ def strength(T, C=20):
         if not pts or sigma < pts[-1][1]:
             pts.append((p, sigma))
     x, y = np.array(pts).T
-    return np.exp(np.interp(np.asarray(T) * (C + 4), x, np.log(y), left=np.nan, right=np.nan))
+    return np.exp(np.interp(np.asarray(T) * (C + np.log10(life_hours)), x, np.log(y), left=np.nan, right=np.nan))
 
 
 def disk_ode(shape, Tc, Tr, load):
@@ -476,6 +476,9 @@ def disk_ode(shape, Tc, Tr, load):
 
 blades = read("blisk_blades")
 disks = read("disk_stresses")
+life_hours, = blades.life_hours.unique()
+if not (life_hours > 0 and disks.life_hours.eq(life_hours).all()):
+    raise ValueError("Разные базы ресурса пера и диска")
 shapes = read("disk_geometry")
 loads = read("rotor_strength_span")
 for i, Z, Tc in [(1, 61, 750), (2, 59, 700)]:

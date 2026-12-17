@@ -254,7 +254,8 @@ def strength_tables(state, profiles, strength, requirements):
 def resource_tables(state, profiles, radials, strength, requirements):
     life_target = requirements["life_hours"]
     required_margin = requirements["required_margin"]
-    ref_strength = candidate_strength(state, profiles, radials, state["cfg"], IN738C_REQUIREMENTS)
+    ref_req = dict(IN738C_REQUIREMENTS, life_hours=life_target, required_margin=required_margin)
+    ref_strength = candidate_strength(state, profiles, radials, state["cfg"], ref_req)
     limit_columns = [
         "rotor",
         "material",
@@ -265,6 +266,7 @@ def resource_tables(state, profiles, radials, strength, requirements):
         "allowable_MPa",
         "margin",
         "rupture_hours",
+        "life_hours",
         "design_life_hours",
     ]
     resource_comparison = pd.concat(
@@ -277,7 +279,7 @@ def resource_tables(state, profiles, radials, strength, requirements):
         ignore_index=True,
     )
     resource_comparison["T_bound_C"] = resource_comparison.T_bound_K - 273.15
-    resource_comparison["stress_required_at_10000h_MPa"] = (
+    resource_comparison["stress_required_at_target_MPa"] = (
         resource_comparison.sigma_normal_max_MPa * required_margin
     )
     resource_comparison["meets_model_margin"] = resource_comparison.margin.ge(required_margin)
@@ -332,7 +334,7 @@ def resource_tables(state, profiles, radials, strength, requirements):
                 T_bound_C=row.T_bound_C,
                 life_h=life_target,
                 sigma_normal_max_MPa=row.sigma_normal_max_MPa,
-                required_MPa=row.stress_required_at_10000h_MPa,
+                required_MPa=row.stress_required_at_target_MPa,
                 source_temperature_C=float(point.T_C) if point is not None else np.nan,
                 source_sigma_MPa=sigma_life,
                 source_margin=hotter_margin,
@@ -349,7 +351,7 @@ def resource_tables(state, profiles, radials, strength, requirements):
         )
     resource_hotter_table = pd.DataFrame(hotter_rows)
 
-    # Проверяем, насколько выбор C в принятой мастер-кривой влияет на запас на 10 000 ч.
+    # Проверяем, насколько выбор C в принятой мастер-кривой влияет на запас при заданном ресурсе.
     sensitivity = []
     for lm_c in (15.0, requirements["C_LM"], 25.0):
         _, points = zhs6u_lm_points(ZHS6U_RUPTURE_DATA, lm_c)
@@ -359,6 +361,7 @@ def resource_tables(state, profiles, radials, strength, requirements):
             sensitivity.append(
                 dict(
                     rotor=row.rotor,
+                    life_h=life_target,
                     C_LM=lm_c,
                     P_K=parameter,
                     model_sigma_MPa=sigma_life,
@@ -380,8 +383,17 @@ def resource_tables(state, profiles, radials, strength, requirements):
     log_sigma = np.log10(ZHS6K_RUPTURE_DATA.sigma_MPa.to_numpy())
     slope = (log_sigma[1] - log_sigma[0]) / (log_h[1] - log_h[0])
     zhs6k_screen = 10.0 ** (log_sigma[0] + slope * (np.log10(life_target) - log_h[0]))
+    reference = ZHS6K_RUPTURE_DATA.loc[ZHS6K_RUPTURE_DATA.life_h.eq(life_target)]
+    if not reference.empty:
+        zhs6k_screen = float(reference.sigma_MPa.iloc[0])
+        status = f"Табличная точка при {zhs6k_reference_t:g} °C на {life_target:g} ч."
+    elif min(log_h) < np.log10(life_target) < max(log_h):
+        status = "Интерполяция по двум точкам."
+    else:
+        status = f"Экстраполяция по двум точкам. Требуется подтверждение на {life_target:g} ч."
     if zhs6k_t > zhs6k_reference_t:
         zhs6k_screen = np.nan
+        status = "Расчётная температура превышает температуру исходных данных."
     resource_zhs6k = pd.DataFrame(
         [
             dict(
@@ -389,14 +401,14 @@ def resource_tables(state, profiles, radials, strength, requirements):
                 material="ЖС6К, равноосное литьё",
                 density_kg_m3=ZHS6K_DENSITY,
                 T_bound_C=zhs6k_t,
-                extrapolation_T_C=zhs6k_reference_t,
+                reference_T_C=zhs6k_reference_t,
                 life_h=life_target,
                 sigma_normal_max_MPa=zhs6k_sigma,
-                extrapolated_sigma_MPa=zhs6k_screen,
-                extrapolated_margin=zhs6k_screen / zhs6k_sigma,
+                reference_sigma_MPa=zhs6k_screen,
+                reference_margin=zhs6k_screen / zhs6k_sigma,
                 source=ZHS6K_SOURCE,
                 source_url=ZHS6K_URL,
-                status="Оценка по двум точкам. Подтверждение на 10 000 ч требуется.",
+                status=status,
             )
         ]
     )
