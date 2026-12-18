@@ -139,6 +139,7 @@ def finalize(output, *, reuse_xlsx=False):
     root = output.root
     report_pdf = root / "PDF/Основной/РПЗ H16-49.pdf"
     report_docx = root / "DOCX/РПЗ H16-49.docx"
+    final_pdf = root / "PDF/Основной/Итоговые чертежи H16-49.pdf"
     html = root / "HTML"
     html.mkdir(exist_ok=True)
     inputs = pd.read_csv(output.csv / "sections_cad.csv")
@@ -162,6 +163,13 @@ def finalize(output, *, reuse_xlsx=False):
         raise ValueError("Разные варианты расчёта в CSV и чертежах")
     if not checks.passed.all():
         raise ValueError("Условия проекта не выполнены")
+    # В ZIP входят и ручные листы. Фиксированное число файлов относится только к генераторам.
+    extra_drawings = {
+        report_pdf,
+        final_pdf,
+        root / "CDW/Блиск РК2.cdw",
+        root / "PDF/Основной/Блиск РК2.pdf",
+    }
     for folder, ext, count in (
         ("CDW", "cdw", 7),
         ("FRW", "frw", 21),
@@ -174,7 +182,7 @@ def finalize(output, *, reuse_xlsx=False):
         files = [
             p
             for p in (root / folder).rglob("*." + ext)
-            if not p.name.startswith("~") and p != report_pdf
+            if not p.name.startswith("~") and p not in extra_drawings and p.parent != root / "CDW/Final"
         ]
         if len(files) != count:
             raise ValueError(f"{folder} · получено {len(files)} из {count} файлов")
@@ -193,7 +201,10 @@ table{{border-collapse:collapse;font-size:14px}}th,td{{padding:.5em .8em;border-
 <p><strong>{status}</strong></p>
 <p>{f"{data.rpm:,.0f}".replace(",", " ")} об/мин · {data.power_kW:.0f} кВт · Полный КПД {f"{data.eta_tt_pct:.2f}".replace(".", ",")} %</p>
 <p>Номинальный режим соответствует техническому заданию H16-49. Два открытых блиска из ЖС6К, наружный диаметр 162 мм, зазор 0,25 мм. Полный КПД относится к заданным φ = 0,97 и ψ = 0,96. Коэффициенты реальных решёток требуют проверки. Запас обода РК1 при принятой температуре составляет 1,16 при цели 1,20. У РК2 температура ниже диапазона данных Ларсона — Миллера. Ресурс 1 000 ч не подтверждён.</p>
-<nav><a href="../PDF/Основной/course_drawings.pdf">Четыре листа</a>
+<nav>"""
+    if final_pdf.is_file():
+        page += f'<a href="../{final_pdf.relative_to(root).as_posix()}">Итоговые чертежи А1</a>'
+    page += """<a href="../PDF/Основной/course_drawings.pdf">Расчётные листы</a>
 <a href="../PDF/1TO1/course_drawings_1TO1.pdf">Листы 1:1</a><a href="../CDW/">КОМПАС</a>
 <a href="../CSV/">Ведомости</a>"""
     if xlsx:

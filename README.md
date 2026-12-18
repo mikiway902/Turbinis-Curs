@@ -14,11 +14,22 @@
 
 [Техническое задание H16-49](<General Calc/docs/project/SPEC.md>) · [РПЗ в Word](<General Calc/export/DOCX/РПЗ H16-49.docx>) · [Контрольный PDF](<General Calc/export/PDF/Основной/РПЗ H16-49.pdf>) · [Генератор записки](<General Calc/rpz/README.md>)
 
-## Чертежи и таблицы
+## Итоговые чертежи
 
-- [Лопатки второй ступени в КОМПАС](<General Calc/export/CDW/Лопатки.cdw>) · [PDF](<General Calc/export/PDF/Основной/Лопатки.pdf>) · [Первая ступень](<General Calc/export/CDW/Лопатки — ступень 1.cdw>) · [Все 20 сечений](<General Calc/export/CDW/Все сечения.cdw>)
-- [Проточная часть](<General Calc/export/CDW/Проточная часть.cdw>) · [Блиск РК2](<General Calc/export/CDW/Блиск.cdw>) · [Продольный разрез](<General Calc/export/CDW/Продольный разрез.cdw>) · [Поперечные разрезы](<General Calc/export/CDW/Поперечные разрезы.cdw>)
-- [Четыре листа](<General Calc/export/PDF/Основной/course_drawings.pdf>) · [Листы 1:1](<General Calc/export/PDF/1TO1/course_drawings_1TO1.pdf>) · [Чертежи для измерений](<General Calc/export/DXF/1TO1/Детали/>)
+**[Четыре листа А1 в одном PDF](<General Calc/export/PDF/Основной/Итоговые чертежи H16-49.pdf>)** · [Исходники КОМПАС в Final](<General Calc/new blueprints/Final/>)
+
+| 1. Лопатки второй ступени · [CDW](<General Calc/new blueprints/Final/Лопатки 0.75.cdw>) | 2. Блиск РК2 · [CDW](<General Calc/new blueprints/Final/Блиск РК2 0.75.cdw>) |
+|:---:|:---:|
+| ![Профили СА2 и РК2 и треугольники скоростей](<General Calc/export/PNG/Final/blades.png>) | ![Осевое сечение блиска, вид спереди и сечения пера](<General Calc/export/PNG/Final/blisk.png>) |
+| **3. Продольный разрез** | **4. Поперечный разрез** |
+| ![Продольный разрез турбины и выносные элементы А–Г](<General Calc/export/PNG/Final/longitudinal.png>) | ![Поперечный разрез турбины и сечения узлов](<General Calc/export/PNG/Final/transverse.png>) |
+
+Оба разреза находятся в [одном файле КОМПАС](<General Calc/new blueprints/Final/Продольник 0.75.cdw>). На первом листе — продольный разрез, на втором — поперечный.
+
+## Расчётные чертежи и таблицы
+
+- [Лопатки первой ступени](<General Calc/export/CDW/Лопатки — ступень 1.cdw>) · [Все 20 сечений](<General Calc/export/CDW/Все сечения.cdw>) · [Проточная часть](<General Calc/export/CDW/Проточная часть.cdw>)
+- [Листы 1:1](<General Calc/export/PDF/1TO1/course_drawings_1TO1.pdf>) · [Чертежи для измерений](<General Calc/export/DXF/1TO1/Детали/>)
 - [Углы и хорды в Excel](<General Calc/export/XLSX/outputs/H16-49/Углы и хорды турбины.xlsx>) · [Установочные параметры и толщины](<General Calc/export/CSV/sections_cad.csv>) · [Проверка совпадения с выбранными профилями](<General Calc/export/CSV/independent_checks.csv>)
 
 ## Что проверено
