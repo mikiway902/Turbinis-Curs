@@ -101,6 +101,7 @@ FUNCS = {
     "lg": m.log10,
     "ln": m.log,
     "cos": lambda a: m.cos(m.radians(a)),
+    "sin": lambda a: m.sin(m.radians(a)),
     "arctg": lambda x: m.degrees(m.atan(x)),
 }
 
@@ -142,7 +143,7 @@ def expression(key, expr, values, expected, digits, unit, split=False):
                     r(fn, True),
                     r("("),
                     *parts,
-                    *([r("°")] if sub and fn == "cos" else []),
+                    *([r("°")] if sub and fn in ("cos", "sin") else []),
                     r(")"),
                 ]
             return FUNCS[fn](arg), parts

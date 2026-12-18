@@ -40,17 +40,40 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(len(self.doc.sections), 2)
         self.assertTrue(self.doc.sections[0].different_first_page_header_footer)
         self.assertAlmostEqual(self.doc.sections[1].right_margin.mm, 15, places=1)
-        self.assertEqual(self.report.page, 53)
+        self.assertEqual(self.report.page, 55)
 
     def test_math_and_objects(self):
         body = self.doc.element.body
-        self.assertEqual(self.report.count["Equation"], 53)
+        self.assertEqual(self.report.count["Equation"], 54)
         self.assertGreater(len(body.xpath(".//m:f")), 20)
         self.assertGreater(len(body.xpath(".//m:rad")), 4)
-        self.assertEqual(len(self.doc.tables), 2 + 25)
-        self.assertEqual(len(body.xpath(".//a:blip")), 1 + 5)
+        self.assertEqual(len(self.doc.tables), 2 + 26)
+        self.assertEqual(len(body.xpath(".//a:blip")), 1 + 6)
         for t in self.doc.tables[2:]:
             self.assertTrue(t.rows[0]._tr.xpath("./w:trPr/w:tblHeader"))
+
+    def test_cycle_choice_matches_stages(self):
+        points = self.report.cycle_data
+        self.assertEqual(len(points), 421)
+        self.assertEqual((points.index.min(), points.index.max()), (3, 24))
+        self.assertEqual(points.air_kg_s.count(), 421)
+        self.assertEqual(points.air_kg_s.first_valid_index(), 3)
+        self.assertEqual(points.air_kg_s.idxmin(), 8.9)
+        self.assertEqual(points.ce_kg_kWh.idxmin(), 16.7)
+        self.assertEqual(points.stage_air_kg_s.count(), 80)
+        for key in ["air_kg_s", "ce_kg_kWh"]:
+            self.assertAlmostEqual(
+                points.loc[5, key], points.loc[5, "stage_" + key], places=8
+            )
+        self.assertGreater(points.loc[5, "rho1_root"], 0)
+        self.assertLess(points.loc[5.05, "rho1_root"], 0)
+        for k, expected in (
+            ("air_kg_s", 0.59726131445),
+            ("ce_kg_kWh", 0.41497088013),
+            ("G_kg_s", 0.60546152038),
+            ("power_kW", 110),
+        ):
+            self.assertAlmostEqual(points.loc[5, k], expected, places=8)
 
     def test_inconsistent_numeric_substitution(self):
         with self.assertRaises(ValueError):

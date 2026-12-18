@@ -37,7 +37,18 @@ def main():
         action="store_true",
         help="Проверить в LibreOffice и сохранить контрольный PDF",
     )
+    parser.add_argument(
+        "--edited",
+        nargs="?",
+        const=OUTPUT,
+        type=Path,
+        help="Дополнить авторскую редакцию H16-49 и проверить отдельные DOCX и PDF",
+    )
     args = parser.parse_args()
+    if args.edited:
+        from rpz.revision import generate
+
+        return generate(args.edited)
     r = build()
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=OUTPUT.parent) as tmp:

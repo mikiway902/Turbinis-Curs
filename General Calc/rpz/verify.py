@@ -25,7 +25,7 @@ def verify_fields(path):
         raise ValueError("Остались незаполненные поля шаблона")
 
 
-def verify_pdf(pdf, report):
+def verify_pdf(pdf, report, *, contents_page=4):
     text = subprocess.check_output(
         ["pdftotext", "-layout", "-enc", "UTF-8", str(pdf), "-"], encoding="utf-8"
     )
@@ -51,7 +51,7 @@ def verify_pdf(pdf, report):
         if not any(
             compact(line).startswith(compact(title))
             and line.split(".")[-1].strip() == str(n)
-            for line in pages[3].splitlines()
+            for line in pages[contents_page - 1].splitlines()
         ):
             raise ValueError(f"Содержание: {title}")
     for group, caption in [
