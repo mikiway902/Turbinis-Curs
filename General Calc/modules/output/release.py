@@ -132,9 +132,13 @@ def workbook(root, inputs):
     return target
 
 
-def finalize(output):
+def finalize(output, *, reuse_xlsx=False):
     """Проверка артефактов текущего варианта, сводка и переносимый архив."""
+    from ..h16_selection import CASE, CASES
+
     root = output.root
+    report_pdf = root / "PDF/Основной/РПЗ H16-49.pdf"
+    report_docx = root / "DOCX/РПЗ H16-49.docx"
     html = root / "HTML"
     html.mkdir(exist_ok=True)
     inputs = pd.read_csv(output.csv / "sections_cad.csv")
@@ -151,7 +155,8 @@ def finalize(output):
         if not pd.read_csv(output.csv / f"{name}.csv").passed.all():
             raise ValueError(name)
     if (
-        data["case"] != "H16-49"
+        data["case"] != CASE
+        or data.rpm != CASES[CASE][0]
         or data.geometry_id != (root / "TXT/geometry_id.txt").read_text().strip()
     ):
         raise ValueError("Разные варианты расчёта в CSV и чертежах")
@@ -167,12 +172,19 @@ def finalize(output):
         ("JPEG", "jpeg", 8),
     ):
         files = [
-            p for p in (root / folder).rglob("*." + ext) if not p.name.startswith("~")
+            p
+            for p in (root / folder).rglob("*." + ext)
+            if not p.name.startswith("~") and p != report_pdf
         ]
         if len(files) != count:
             raise ValueError(f"{folder} · получено {len(files)} из {count} файлов")
-    xlsx = workbook(root, inputs)
-    if xlsx is None:
+    # A text-only revision of the assignment leaves the control points unchanged.
+    xlsx = (
+        root / "XLSX/outputs/H16-49/Углы и хорды турбины.xlsx"
+        if reuse_xlsx
+        else workbook(root, inputs)
+    )
+    if xlsx is None or not xlsx.is_file():
         raise RuntimeError("Не удалось сформировать XLSX для полного комплекта")
     page = f"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>Турбина H16-49</title>
 <style>body{{font:16px system-ui;color:#163042;margin:3vw}}h1,h2{{color:#075e61}}nav a{{margin-right:1em}}
@@ -180,7 +192,7 @@ table{{border-collapse:collapse;font-size:14px}}th,td{{padding:.5em .8em;border-
 <h1>Двухступенчатая турбина H16-49</h1>
 <p><strong>{status}</strong></p>
 <p>{f"{data.rpm:,.0f}".replace(",", " ")} об/мин · {data.power_kW:.0f} кВт · Полный КПД {f"{data.eta_tt_pct:.2f}".replace(".", ",")} %</p>
-<p>Частота выше исходных 30 700 об/мин. Зазор 0,25 мм. Полный КПД относится к заданным φ = 0,97 и ψ = 0,96. Коэффициенты реальных решёток требуют проверки. Запас обода РК1 при принятой температуре составляет 1,16 при цели 1,20. У РК2 температура ниже диапазона данных Ларсона — Миллера. Ресурс 1 000 ч не подтверждён.</p>
+<p>Номинальный режим соответствует техническому заданию H16-49. Два открытых блиска из ЖС6К, наружный диаметр 162 мм, зазор 0,25 мм. Полный КПД относится к заданным φ = 0,97 и ψ = 0,96. Коэффициенты реальных решёток требуют проверки. Запас обода РК1 при принятой температуре составляет 1,16 при цели 1,20. У РК2 температура ниже диапазона данных Ларсона — Миллера. Ресурс 1 000 ч не подтверждён.</p>
 <nav><a href="../PDF/Основной/course_drawings.pdf">Четыре листа</a>
 <a href="../PDF/1TO1/course_drawings_1TO1.pdf">Листы 1:1</a><a href="../CDW/">КОМПАС</a>
 <a href="../CSV/">Ведомости</a>"""
@@ -188,6 +200,9 @@ table{{border-collapse:collapse;font-size:14px}}th,td{{padding:.5em .8em;border-
         page += (
             f'<a href="../{xlsx.relative_to(root).as_posix()}">Углы и хорды в Excel</a>'
         )
+    for report, label in ((report_docx, "РПЗ в Word"), (report_pdf, "РПЗ в PDF")):
+        if report.is_file():
+            page += f'<a href="../{report.relative_to(root).as_posix()}">{label}</a>'
     page += "</nav>"
     checks["Результат"] = checks.pop("passed").map({True: "Да", False: "Нет"})
     checks["Предел"] = checks["Предел"].map(lambda x: f"{x:g}")
@@ -250,6 +265,8 @@ table{{border-collapse:collapse;font-size:14px}}th,td{{padding:.5em .8em;border-
             )
         )
     )
+    if report_docx.is_file():
+        paths.append(report_docx)
     if xlsx:
         paths.append(xlsx)
     with TemporaryDirectory(dir=bundle) as folder:
