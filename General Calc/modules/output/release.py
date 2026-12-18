@@ -136,10 +136,17 @@ def finalize(output, *, reuse_xlsx=False):
     """Проверка артефактов текущего варианта, сводка и переносимый архив."""
     from ..h16_selection import CASE, CASES
 
+    from ..blueprints import SHEETS
+    from ..dxf.package import write_index
+    from .blueprints import COMBINED, publish
+
     root = output.root
-    report_pdf = root / "PDF/Основной/РПЗ H16-49.pdf"
-    report_docx = root / "DOCX/РПЗ H16-49.docx"
-    final_pdf = root / "PDF/Основной/Итоговые чертежи H16-49.pdf"
+    reports = [
+        (root / folder / f"РПЗ H16-49 — {variant}.{ext}", f"РПЗ {variant} ({label})")
+        for variant in ("с расшифровками", "без расшифровок")
+        for folder, ext, label in (("DOCX", "docx", "Word"), ("PDF/Основной", "pdf", "PDF"))
+    ]
+    final_pdf = root / COMBINED
     html = root / "HTML"
     html.mkdir(exist_ok=True)
     inputs = pd.read_csv(output.csv / "sections_cad.csv")
@@ -165,7 +172,8 @@ def finalize(output, *, reuse_xlsx=False):
         raise ValueError("Условия проекта не выполнены")
     # В ZIP входят и ручные листы. Фиксированное число файлов относится только к генераторам.
     extra_drawings = {
-        report_pdf,
+        root / "PDF/Основной/РПЗ H16-49.pdf",
+        *(p for p, _ in reports),
         final_pdf,
         root / "CDW/Блиск РК2.cdw",
         root / "PDF/Основной/Блиск РК2.pdf",
@@ -182,7 +190,7 @@ def finalize(output, *, reuse_xlsx=False):
         files = [
             p
             for p in (root / folder).rglob("*." + ext)
-            if not p.name.startswith("~") and p not in extra_drawings and p.parent != root / "CDW/Final"
+            if not p.name.startswith("~") and p not in extra_drawings and p.parent not in (root / "CDW/Final", root / "PDF/Основной/Final")
         ]
         if len(files) != count:
             raise ValueError(f"{folder} · получено {len(files)} из {count} файлов")
@@ -194,6 +202,8 @@ def finalize(output, *, reuse_xlsx=False):
     )
     if xlsx is None or not xlsx.is_file():
         raise RuntimeError("Не удалось сформировать XLSX для полного комплекта")
+    publish(root)
+    write_index(output, (root / "TXT/blisk_id.txt").read_text().strip())
     page = f"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>Турбина H16-49</title>
 <style>body{{font:16px system-ui;color:#163042;margin:3vw}}h1,h2{{color:#075e61}}nav a{{margin-right:1em}}
 table{{border-collapse:collapse;font-size:14px}}th,td{{padding:.5em .8em;border-bottom:1px solid #d6e5ec;text-align:right}}th{{background:#163042;color:white}}tr:nth-child(even){{background:#eef6fa}}section{{overflow:auto}}p{{max-width:76ch}}</style>
@@ -211,10 +221,21 @@ table{{border-collapse:collapse;font-size:14px}}th,td{{padding:.5em .8em;border-
         page += (
             f'<a href="../{xlsx.relative_to(root).as_posix()}">Углы и хорды в Excel</a>'
         )
-    for report, label in ((report_docx, "РПЗ в Word"), (report_pdf, "РПЗ в PDF")):
+    for report, label in reports:
         if report.is_file():
             page += f'<a href="../{report.relative_to(root).as_posix()}">{label}</a>'
-    page += "</nav>"
+    page += """<a href="../PNG/cycle_1cbk_pi.png">График расходов</a></nav>
+<h2>Основной комплект · new blueprints</h2>
+<p><a href="../CDW/Final/">Чертежи КОМПАС</a> · <a href="../M3D/Final/">Модели КОМПАС</a></p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px">"""
+    for i, (key, title, source, _, _) in enumerate(SHEETS, 1):
+        page += (
+            f'<div><strong>{i}. {title}</strong> · <a href="../CDW/Final/{source.name}">CDW</a>'
+            f' · <a href="../PDF/Основной/Final/{key}.pdf">PDF</a>'
+            f'<a href="../PNG/Final/{key}.png"><img style="width:100%;margin-top:8px" '
+            f'src="../PNG/Final/{key}.png" alt="{title}"></a></div>'
+        )
+    page += "</div>"
     checks["Результат"] = checks.pop("passed").map({True: "Да", False: "Нет"})
     checks["Предел"] = checks["Предел"].map(lambda x: f"{x:g}")
     for title, table in [
@@ -253,6 +274,7 @@ table{{border-collapse:collapse;font-size:14px}}th,td{{padding:.5em .8em;border-
         "jpeg",
         "dxf",
         "cdw",
+        "m3d",
         "frw",
         "tbl",
         "pdf",
@@ -264,6 +286,7 @@ table{{border-collapse:collapse;font-size:14px}}th,td{{padding:.5em .8em;border-
         for p in root.rglob("*")
         if p.is_file()
         and p.suffix[1:].lower() in formats
+        and p != root / "PDF/Основной/РПЗ H16-49.pdf"
         and not p.name.startswith(
             (
                 "~",
@@ -276,8 +299,7 @@ table{{border-collapse:collapse;font-size:14px}}th,td{{padding:.5em .8em;border-
             )
         )
     )
-    if report_docx.is_file():
-        paths.append(report_docx)
+    paths.extend(p for p, _ in reports if p.suffix == ".docx" and p.is_file())
     if xlsx:
         paths.append(xlsx)
     with TemporaryDirectory(dir=bundle) as folder:
@@ -292,3 +314,10 @@ table{{border-collapse:collapse;font-size:14px}}th,td{{padding:.5em .8em;border-
                 raise ValueError("Ошибка проверки ZIP")
         tmp.replace(target)
     return f"{target.name} · В архиве файлов — {len(paths)}"
+
+
+if __name__ == "__main__":
+    from .exports import ExportPaths
+
+    output = ExportPaths(Path(__file__).resolve().parents[2] / "export", "Основной")
+    print(finalize(output, reuse_xlsx=True))

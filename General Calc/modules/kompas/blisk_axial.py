@@ -167,7 +167,7 @@ def drawing_sections(w, hub_window, rim_window):
 
 
 def read_axial(sdk, app, longitudinal, dxf, section):
-    """Открываем только временную копию Продольник.cdw."""
+    """Открываем только временную копию продольного разреза."""
     mid, edges = flow_lines(dxf)
     with document(sdk, app, longitudinal) as drawing:
         lines, arcs = _objects(sdk, views(sdk, drawing).GetView(0), mid, edges)

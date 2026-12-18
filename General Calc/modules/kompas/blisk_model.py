@@ -3,7 +3,6 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from math import hypot
-from pathlib import Path
 
 import ezdxf
 import numpy as np
@@ -11,6 +10,7 @@ from scipy.interpolate import BSpline
 from scipy.spatial import cKDTree
 from shapely import LineString, Point, Polygon, box
 
+from ..blueprints import protected
 from .blades import assign, commit, near, normalized_knots
 
 
@@ -250,8 +250,7 @@ class Wheel:
 
 @contextmanager
 def document(sdk, app, path=None):
-    protected = Path(__file__).resolve().parents[2] / "blueprints"
-    if path and Path(path).resolve().is_relative_to(protected.resolve()):
+    if path and protected(path):
         raise ValueError("Для SDK используйте временную копию документа вне blueprints")
     docs = app.GetDocuments()
     d = docs.Open(str(path), False, True) if path else docs.Add(sdk.constants.ksDocumentDrawing, False)

@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from shapely.affinity import translate
 
+from ..blueprints import LONGITUDINAL, MODEL, protected
 from ..dxf.profiles import CAD_SECTIONS
 from .blades import (
     SheetView,
@@ -27,8 +28,6 @@ from .blisk_model import Arc, document, hatch_polygons, read_wheel, views
 from .runtime import kompas_session, load_sdk
 
 PROJECT = Path(__file__).resolve().parents[2]
-MODEL = PROJECT / "blueprints" / "Блиск РК2.m3d"
-LONGITUDINAL = MODEL.with_name("Продольник.cdw")
 DETAILS = Path("DXF/1TO1/Детали")
 MERIDIONAL = DETAILS / "Проточная часть/meridional_2d.dxf"
 SECTIONS = ("I", "II", "III")
@@ -671,9 +670,8 @@ def export_sheet(root, sdk, bin_dir):
     target = root / "CDW" / "Блиск.cdw"
     pdf = root / "PDF" / "Основной" / "Блиск.pdf"
     png = root / "PNG" / "blisk_A1.png"
-    protected = MODEL.parent.resolve()
     for dest in (target, pdf, png):
-        if any(p.resolve().is_relative_to(protected) for p in (dest.parent, dest)):
+        if protected(dest.parent) or protected(dest):
             raise ValueError("Генерация внутри blueprints запрещена")
     target.parent.mkdir(parents=True, exist_ok=True)
     original = target.read_bytes() if target.exists() else None

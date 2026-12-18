@@ -13,6 +13,7 @@
 | Листы, сечения и контрольное чтение | [output/drawings.py](output/drawings.py), [DXF](dxf/checks.py), [масштаб 1:1](dxf/check_unit.py) |
 | Лист второй ступени | [Адаптер H16-49](kompas/h16.py), [генератор листа](kompas/blades.py) |
 | Первая ступень, сечения, остальные CDW и фрагменты | [sections.py](kompas/sections.py), [package.py](kompas/package.py) |
+| [Основные чертежи](<../new blueprints/>) | [Карта исходников](blueprints.py), [сборка PDF, превью и копий КОМПАС](output/blueprints.py) |
 | Сводка и архив | [release.py](output/release.py), [книга Excel](output/profiles.mjs) |
 
 ## Расчёт без записи файлов
